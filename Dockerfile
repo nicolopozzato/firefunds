@@ -9,7 +9,7 @@
 #         (run by compose.yml)
 
 ARG PHP_VERSION=8.5
-ARG FRANKENPHP_VERSION=1.13
+ARG FRANKENPHP_VERSION=1.14
 ARG NODE_VERSION=24
 # The PostgreSQL client in the image (backups) must match the database's
 # major version (compose.yml: postgres:18-alpine): pg_restore of a newer
