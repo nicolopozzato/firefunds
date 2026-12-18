@@ -6,6 +6,7 @@ use App\Entity\ExchangeRateSource;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\Clock\ClockInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -24,6 +25,7 @@ class EcbExchangeRateProvider implements ExchangeRateProviderInterface
 
     public function __construct(
         /** Scoped in framework.yaml: the ECB's statistics site. */
+        #[Target('ecb.client')]
         private readonly HttpClientInterface $ecbClient,
         private readonly LoggerInterface $logger,
         private readonly ClockInterface $clock,

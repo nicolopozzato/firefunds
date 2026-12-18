@@ -38,7 +38,7 @@ class TaskRunnerTest extends KernelTestCase
 
     public function testARunIsRecordedWithWhatTheTaskReports(): void
     {
-        $runner = $this->runner(new FakeTask('fake', static fn () => TaskResult::success(['done' => 3])));
+        $runner = $this->runner(new FakeTask(static fn () => TaskResult::success(['done' => 3])));
 
         $run = $runner->run('fake', TaskTrigger::Manual);
 
@@ -51,7 +51,7 @@ class TaskRunnerTest extends KernelTestCase
 
     public function testATaskThatThrowsIsAFailedRun(): void
     {
-        $runner = $this->runner(new FakeTask('fake', static fn () => throw new \RuntimeException('Yahoo is down')));
+        $runner = $this->runner(new FakeTask(static fn () => throw new \RuntimeException('Yahoo is down')));
 
         $run = $runner->run('fake', TaskTrigger::Schedule);
 
@@ -68,7 +68,7 @@ class TaskRunnerTest extends KernelTestCase
     public function testATaskWithNothingDoneSinceItsTurnIsRetriedAFewTimes(): void
     {
         $attempts = 0;
-        $failing = new FakeTask('failing', static function () use (&$attempts) {
+        $failing = new FakeTask(static function () use (&$attempts) {
             ++$attempts;
 
             return new TaskResult(TaskRunStatus::Failed);
@@ -78,7 +78,7 @@ class TaskRunnerTest extends KernelTestCase
         // Its 10:00 turn never happened (the database was down, say): retried.
         $runner->retryOverdue();
         $this->assertSame(1, $attempts);
-        $this->assertSame(TaskTrigger::Retry, $this->runs->latest('failing', 1)[0]->getTrigger());
+        $this->assertSame(TaskTrigger::Retry, $this->runs->latest('fake', 1)[0]->getTrigger());
 
         $runner->retryOverdue();
         $runner->retryOverdue();
@@ -94,14 +94,14 @@ class TaskRunnerTest extends KernelTestCase
     public function testATaskDoneSinceItsTurnIsLeftAlone(): void
     {
         $attempts = 0;
-        $task = new FakeTask('fine', static function () use (&$attempts) {
+        $task = new FakeTask(static function () use (&$attempts) {
             ++$attempts;
 
             return new TaskResult(TaskRunStatus::Partial);
         });
         $runner = $this->runner($task);
 
-        $runner->run('fine', TaskTrigger::Schedule);
+        $runner->run('fake', TaskTrigger::Schedule);
         $runner->retryOverdue();
 
         $this->assertSame(1, $attempts, 'partial is something done: retrying would not help');
@@ -110,7 +110,7 @@ class TaskRunnerTest extends KernelTestCase
     public function testRunsWithNothingToDoInARowAreKeptAsOne(): void
     {
         $result = TaskResult::idle(['skipped' => 'not_due']);
-        $runner = $this->runner(new FakeTask('fake', static function () use (&$result) {
+        $runner = $this->runner(new FakeTask(static function () use (&$result) {
             return $result;
         }));
 
@@ -138,7 +138,7 @@ class TaskRunnerTest extends KernelTestCase
 
     public function testRunsOlderThanTheRetentionAreDeleted(): void
     {
-        $runner = $this->runner(new FakeTask('fake', static fn () => TaskResult::success()));
+        $runner = $this->runner(new FakeTask(static fn () => TaskResult::success()));
         $runner->run('fake', TaskTrigger::Schedule);
         $this->clock->modify('+'.(TaskRunLog::RETENTION_DAYS - 1).' days');
         $runner->run('fake', TaskTrigger::Schedule);
@@ -152,7 +152,7 @@ class TaskRunnerTest extends KernelTestCase
 
     public function testTheTurnsAreInTheMarketTimezone(): void
     {
-        $runner = $this->runner($task = new FakeTask('fake', static fn () => TaskResult::success()));
+        $runner = $this->runner($task = new FakeTask(static fn () => TaskResult::success()));
 
         $this->assertEquals(new \DateTimeImmutable('2026-10-21 08:00:00 UTC'), $runner->previousRunAt($task), '10:00 in Rome');
         $this->assertEquals(new \DateTimeImmutable('2026-10-22 08:00:00 UTC'), $runner->nextRunAt($task));
@@ -163,7 +163,7 @@ class TaskRunnerTest extends KernelTestCase
         $container = self::getContainer();
 
         return new TaskRunner(
-            array_combine(array_map(static fn (FakeTask $task) => $task->name, $tasks), $tasks),
+            $tasks,
             $this->runs,
             $container->get(TaskRunLog::class),
             $container->get(EntityManagerInterface::class),
@@ -180,7 +180,7 @@ class TaskRunnerTest extends KernelTestCase
 final class FakeTask implements ScheduledTaskInterface
 {
     /** @param \Closure(): TaskResult $work */
-    public function __construct(public readonly string $name, private readonly \Closure $work)
+    public function __construct(private readonly \Closure $work)
     {
     }
 

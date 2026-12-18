@@ -4,6 +4,7 @@ namespace App\Investment\PriceProvider;
 
 use App\Entity\InvestmentInstrument;
 use Psr\Log\LoggerInterface;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 use Symfony\Contracts\HttpClient\ResponseInterface;
 
@@ -26,6 +27,7 @@ class YahooFinancePriceProvider implements PriceProviderInterface, QuoteCurrency
 
     public function __construct(
         /** Scoped in framework.yaml: Yahoo's chart endpoint, with timeouts. */
+        #[Target('yahoo.client')]
         private readonly HttpClientInterface $yahooClient,
         private readonly LoggerInterface $logger,
     ) {

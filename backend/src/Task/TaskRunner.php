@@ -36,10 +36,10 @@ class TaskRunner
     private array $tasks;
 
     /**
-     * @param iterable<string, ScheduledTaskInterface> $tasks
+     * @param iterable<ScheduledTaskInterface> $tasks
      */
     public function __construct(
-        #[AutowireIterator('app.scheduled_task', defaultIndexMethod: 'key')]
+        #[AutowireIterator('app.scheduled_task')]
         iterable $tasks,
         private readonly ScheduledTaskRunRepository $runs,
         private readonly TaskRunLog $log,
@@ -51,7 +51,9 @@ class TaskRunner
         #[Autowire(env: 'APP_TIMEZONE')]
         private readonly string $timezone,
     ) {
-        $this->tasks = iterator_to_array($tasks);
+        foreach ($tasks as $task) {
+            $this->tasks[$task::key()] = $task;
+        }
     }
 
     /** @return array<string, ScheduledTaskInterface> key => task */

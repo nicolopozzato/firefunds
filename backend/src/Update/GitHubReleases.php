@@ -2,6 +2,7 @@
 
 namespace App\Update;
 
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -12,6 +13,7 @@ use Symfony\Contracts\HttpClient\HttpClientInterface;
 class GitHubReleases
 {
     public function __construct(
+        #[Target('github.client')]
         private readonly HttpClientInterface $githubClient,
     ) {
     }

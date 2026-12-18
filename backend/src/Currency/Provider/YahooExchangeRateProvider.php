@@ -5,6 +5,7 @@ namespace App\Currency\Provider;
 use App\Entity\ExchangeRateSource;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\AsTaggedItem;
+use Symfony\Component\DependencyInjection\Attribute\Target;
 use Symfony\Contracts\HttpClient\HttpClientInterface;
 
 /**
@@ -16,6 +17,7 @@ class YahooExchangeRateProvider implements ExchangeRateProviderInterface
 {
     public function __construct(
         /** Scoped in framework.yaml: Yahoo's chart endpoint, as for the prices. */
+        #[Target('yahoo.client')]
         private readonly HttpClientInterface $yahooClient,
         private readonly LoggerInterface $logger,
     ) {

@@ -29,7 +29,6 @@ doctrine:
                 is_bundle: false
                 dir: '%kernel.project_dir%/src/Entity'
                 prefix: 'App\Entity'
-                alias: App
         filters:
             soft_delete:
                 class: App\Core\Doctrine\SoftDeleteFilter
