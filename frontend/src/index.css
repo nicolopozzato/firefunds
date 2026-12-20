@@ -107,6 +107,13 @@
     -webkit-tap-highlight-color: transparent;
     touch-action: pan-x pan-y;
   }
+  /* Inside the app only <main> scrolls (Layout's useStillDocument): the document neither
+     scrolls nor bounces (macOS, iOS) under a gesture over the sidebar or the header. */
+  html.app-shell,
+  html.app-shell body {
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
   /* Phones and tablets: iOS (iPad too) zooms into a field whose text is smaller than 16px
      when it gets the focus. A field drawn larger on purpose (e.g. a form's amount) opts out
      with data-large. */

@@ -10,6 +10,29 @@ import PullToRefresh from './PullToRefresh'
 import { useIsMobile } from '@/hooks/use-media-query'
 import { useHideAmounts } from '@/hooks/use-hide-amounts'
 
+/**
+ * Inside the app only <main> scrolls: the document itself stays still. Otherwise a wheel or
+ * trackpad gesture over the sidebar or the header (which don't scroll) moves the whole page,
+ * which on macOS bounces and can stay a few pixels off. The pages outside the app (login,
+ * registration) keep the document's own scrolling. A scroll that happens anyway (focus,
+ * scrollIntoView) is put back.
+ */
+function useStillDocument() {
+  useEffect(() => {
+    const root = document.documentElement
+    root.classList.add('app-shell')
+    window.scrollTo(0, 0)
+    const putBack = () => {
+      if (window.scrollX !== 0 || window.scrollY !== 0) window.scrollTo(0, 0)
+    }
+    window.addEventListener('scroll', putBack, { passive: true })
+    return () => {
+      root.classList.remove('app-shell')
+      window.removeEventListener('scroll', putBack)
+    }
+  }, [])
+}
+
 /** How far down each visited page was scrolled, by history entry, to restore it on Back. */
 const scrollPositions = new Map<string, number>()
 
@@ -70,6 +93,7 @@ function useNotificationTaps() {
 export default function Layout({ children }: LayoutProps) {
   const mainRef = useRef<HTMLElement>(null)
   useScrollRestoration(mainRef)
+  useStillDocument()
   useNotificationTaps()
   const isMobile = useIsMobile()
   const location = useLocation()
