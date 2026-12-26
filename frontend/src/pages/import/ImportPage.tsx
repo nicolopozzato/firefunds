@@ -35,7 +35,7 @@ import DoneStep from './DoneStep'
 import FileStep from './FileStep'
 import MatchStep from './MatchStep'
 import ReviewStep from './ReviewStep'
-import { Steps, type Step } from './shared'
+import { SkippedRows, Steps, type Step } from './shared'
 
 const EMPTY_MAPPING: Mapping = { fixedAccountId: null, accounts: {}, payees: {}, categories: {} }
 
@@ -260,7 +260,6 @@ export default function ImportPage() {
 
   const matchNotes = [
     firefly && t('csvImport.fireflyRecognised', { count: items.filter((item) => item.kind === 'transaction').length }),
-    ...Object.entries(firefly?.skipped ?? {}).map(([type, count]) => t('csvImport.fireflySkipped', { count, type })),
     paired > 0 && t('csvImport.pairedLegs', { count: paired }),
     adjustments > 0 && t('csvImport.adjustmentsNote', { count: adjustments }),
     ignoredOpenings(names.accounts, mapping) > 0 && t('csvImport.ignoredOpenings', { count: ignoredOpenings(names.accounts, mapping) }),
@@ -272,6 +271,8 @@ export default function ImportPage() {
       {step !== 'file' && <Steps steps={steps} step={step} />}
 
       {step === 'file' && <FileStep onFile={(file) => void open(file)} />}
+
+      {firefly && (step === 'match' || step === 'review') && <SkippedRows skipped={firefly.skipped} />}
 
       {step === 'columns' && settings && (
         <>

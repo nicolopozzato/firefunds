@@ -20,6 +20,7 @@ describe('amounts', () => {
     expect(parseAmount('-1.234,56', ',')).toBe('-1234.56')
     expect(parseAmount('€ 12,50', ',')).toBe('12.50')
     expect(parseAmount('12,50-', ',')).toBe('-12.50')
+    expect(parseAmount("'-12,50", ',')).toBe('-12.50')
     expect(parseAmount('(1,234.00)', '.')).toBe('-1234.00')
     expect(parseAmount('+7', '.')).toBe('7')
     expect(parseAmount('n/a', '.')).toBeNull()

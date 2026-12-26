@@ -4,8 +4,10 @@
  * transfers, opening balances and reconciliations. Its account types say what
  * each side is: an asset account, a liability (FireFunds has none: it becomes
  * an asset account with a balance below zero), a payee, or Firefly's "Cash
- * account", which is FireFunds' empty side.
+ * account", which is FireFunds' empty side. Every cell is unescaped first:
+ * Firefly writes every amount below zero (so every withdrawal) as "'-12.50".
  */
+import { unescapeFormula } from './csv'
 import type { CounterpartyHint, ImportItem } from './import-items'
 
 const REQUIRED = ['type', 'amount', 'description', 'date', 'source_name', 'source_type', 'destination_name', 'destination_type']
@@ -20,14 +22,14 @@ export function isFireflyExport(header: string[]): boolean {
 
 export interface FireflyRead {
   items: ImportItem[]
-  /** Lines of a kind FireFunds can't record, by Firefly type. */
+  /** Lines left out (an amount or a day that can't be read, a kind FireFunds can't record), by Firefly type in lower case. */
   skipped: Record<string, number>
 }
 
 /** The export's lines as items (the header first; separator ","). */
 export function readFirefly(table: string[][]): FireflyRead {
   const header = (table[0] ?? []).map((cell) => cell.trim().toLowerCase())
-  const at = (cells: string[], name: string) => (cells[header.indexOf(name)] ?? '').trim()
+  const at = (cells: string[], name: string) => unescapeFormula((cells[header.indexOf(name)] ?? '').trim())
   const items: ImportItem[] = []
   const skipped: Record<string, number> = {}
 

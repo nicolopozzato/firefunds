@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { TriangleAlert } from 'lucide-react'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { cn } from '@/lib/utils'
 
@@ -25,6 +26,33 @@ export function Steps({ steps, step }: { steps: Step[]; step: Step }) {
         </li>
       ))}
     </ol>
+  )
+}
+
+const SKIPPED_KINDS: Record<string, string> = {
+  withdrawal: 'csvImport.countWithdrawals',
+  deposit: 'csvImport.countDeposits',
+  transfer: 'csvImport.countTransfers',
+  'opening balance': 'csvImport.skippedOpenings',
+  reconciliation: 'csvImport.skippedReconciliations',
+}
+
+/** A Firefly export's lines left out, by kind: never missed, since every balance depends on them. */
+export function SkippedRows({ skipped }: { skipped: Record<string, number> }) {
+  const { t } = useTranslation()
+  const kinds = Object.entries(skipped)
+  if (kinds.length === 0) return null
+  const total = kinds.reduce((sum, [, count]) => sum + count, 0)
+  const list = kinds.map(([kind, count]) => (SKIPPED_KINDS[kind] ? t(SKIPPED_KINDS[kind], { count }) : t('csvImport.skippedOther', { count, type: kind })))
+  return (
+    <div role="alert" className="flex gap-3 rounded-lg border border-warning/40 bg-warning/10 p-4 text-sm">
+      <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
+      <div className="space-y-1">
+        <p className="font-medium">{t('csvImport.skippedTitle', { count: total })}</p>
+        <p>{list.join(', ')}</p>
+        <p className="text-muted-foreground">{t('csvImport.skippedHint')}</p>
+      </div>
+    </div>
   )
 }
 

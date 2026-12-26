@@ -125,11 +125,21 @@ export function parse(text: string, delimiter: string): string[][] {
 }
 
 /**
+ * A cell as it was before the program that wrote the file protected it:
+ * Firefly III (and others) put an apostrophe before one that starts with
+ * "=", "-", "+", "@", a tab or an apostrophe, so that a spreadsheet doesn't
+ * run it as a formula. "-12.50" is written "'-12.50".
+ */
+export function unescapeFormula(cell: string): string {
+  return /^'[=\-+@\t\r']/.test(cell) ? cell.slice(1) : cell
+}
+
+/**
  * An amount as banks write it ("-1.234,56", "1,234.56", "€ 12,50", "(12.50)",
  * "12,50-") as a signed decimal with "."; null when it isn't one.
  */
 export function parseAmount(raw: string, decimal: DecimalSeparator): string | null {
-  let text = raw.trim().replace(/[€$£\s\u00a0]|EUR|USD|GBP/gi, '')
+  let text = unescapeFormula(raw.trim()).replace(/[€$£\s\u00a0]|EUR|USD|GBP/gi, '')
   if (text === '') return null
   let negative = false
   if (/^\(.*\)$/.test(text)) {

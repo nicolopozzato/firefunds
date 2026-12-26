@@ -4,15 +4,16 @@ import { isFireflyExport, readFirefly } from './firefly'
 import { collectNames, itemsFromRows, pairTransferLegs } from './import-items'
 import { accountKeys, commitBody, defaultAccountTarget, reviewRows, withChecks, type Lists, type Mapping } from './import-plan'
 
+/** As Firefly III writes it: an apostrophe before every cell starting with "-" (league/csv's EscapeFormula). */
 const FIREFLY = [
   'journal_id,type,currency_code,amount,foreign_currency_code,foreign_amount,description,date,source_name,source_type,destination_name,destination_type,category,tags,notes',
   '1,"Opening balance",EUR,100.00,,,"Saldo iniziale",2024-01-01T00:00:00+01:00,"Initial balance for Banca","Initial balance account",Banca,"Asset account",,,',
   '2,Deposit,EUR,1500.00,,,Stipendio,2024-01-10T08:00:00+01:00,Datore,"Revenue account",Banca,"Asset account",Stipendio,,',
-  '3,Withdrawal,EUR,-20.00,,,Regalo,2024-01-11T12:00:00+01:00,Banca,"Asset account","Cash account","Cash account",Regali,,',
-  '4,Withdrawal,EUR,-9.99,USD,-10.50,Spotify,2024-01-12T12:00:00+01:00,Banca,"Asset account",Spotify,"Expense account",Abbonamenti,"Musica,Casa","prima riga\nseconda"',
+  `3,Withdrawal,EUR,'-20.00,,,Regalo,2024-01-11T12:00:00+01:00,Banca,"Asset account","Cash account","Cash account",Regali,,`,
+  `4,Withdrawal,EUR,'-9.99,USD,'-10.50,Spotify,2024-01-12T12:00:00+01:00,Banca,"Asset account",Spotify,"Expense account",Abbonamenti,"Musica,Casa","prima riga\nseconda"`,
   '5,Transfer,EUR,200.00,,,Giroconto,2024-01-13T09:30:00+01:00,Banca,"Asset account",Carta,"Asset account",,,',
-  '6,Reconciliation,EUR,-0.50,,,Riconciliazione,2024-01-31T00:00:00+01:00,Banca,"Asset account","Reconciliation account","Reconciliation account",,,',
-  '7,Withdrawal,EUR,-5.00,,,Caffè,2024-01-14T08:00:00+01:00,Carta,"Asset account",Bar,"Expense account",,,',
+  '6,Reconciliation,EUR,0.50,,,Riconciliazione,2024-01-31T00:00:00+01:00,Banca,"Asset account","Reconciliation account","Reconciliation account",,,',
+  `7,Withdrawal,EUR,'-5.00,,,Caffè,2024-01-14T08:00:00+01:00,Carta,"Asset account",Bar,"Expense account",,,`,
 ].join('\n')
 
 const LISTS: Lists = {
@@ -51,6 +52,29 @@ describe('Firefly export', () => {
       '10.50',
       'USD',
     ])
+  })
+
+  it('reads amounts below zero with or without the apostrophe, and every other protected cell', () => {
+    const header = table[0].join(',')
+    const line = (type: string, amount: string, description: string) => `9,${type},EUR,${amount},,,${description},2024-02-01T10:00:00+01:00,Banca,Asset account,Bar,Expense account,,,`
+    const { items, skipped } = readFirefly(parse([header, line('Withdrawal', "'-20.00", "'+1 caffè"), line('Withdrawal', '-20.00', "l'aperitivo")].join('\n'), ','))
+    expect(skipped).toEqual({})
+    expect(items.map((item) => [item.amount, item.description])).toEqual([
+      ['-20.00', '+1 caffè'],
+      ['-20.00', "l'aperitivo"],
+    ])
+  })
+
+  it('takes an opening balance below zero, written from the account', () => {
+    const line = "9,\"Opening balance\",EUR,'-350.00,,,Saldo,2024-01-01T00:00:00+01:00,Carta,Asset account,Initial balance for Carta,Initial balance account,,,"
+    const { items, skipped } = readFirefly(parse([table[0].join(','), line].join('\n'), ','))
+    expect(skipped).toEqual({})
+    expect(collectNames(items, false).accounts).toEqual([{ name: 'Carta', count: 0, currency: 'EUR', opening: { amount: '-350.00', date: '2024-01-01' } }])
+  })
+
+  it('counts by kind the lines it cannot read', () => {
+    const line = '9,Withdrawal,EUR,abc,,,Spesa,2024-02-01T10:00:00+01:00,Banca,Asset account,Bar,Expense account,,,'
+    expect(readFirefly(parse([table[0].join(','), line, line].join('\n'), ','))).toEqual({ items: [], skipped: { withdrawal: 2 } })
   })
 
   it('names its accounts, payees and categories once each', () => {
