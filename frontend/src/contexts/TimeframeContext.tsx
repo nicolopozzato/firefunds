@@ -14,6 +14,7 @@ import {
   startOfYear,
   subDays,
   subYears,
+  format,
 } from 'date-fns'
 import { transactionsApi } from '@/lib/transactions-api'
 import { parseDate } from '@/lib/utils'
@@ -141,6 +142,15 @@ export function shiftTimeframe(timeframe: Timeframe, direction: -1 | 1, today: D
     case 'none':
       return timeframe
   }
+}
+
+/**
+ * The days a list of transactions or trades asks for: the period's, or none
+ * at all with "All", so every date is listed, those still to come included.
+ */
+export function listBounds(timeframe: Timeframe): { from?: string; to?: string } {
+  if (timeframe.preset === 'all') return {}
+  return { from: format(timeframe.from, 'yyyy-MM-dd'), to: format(timeframe.to, 'yyyy-MM-dd') }
 }
 
 function loadStoredTimeframe(): Timeframe {

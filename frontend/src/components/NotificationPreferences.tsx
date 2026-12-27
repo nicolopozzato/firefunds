@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { BellRing, Send, Smartphone, Trash2 } from 'lucide-react'
 import SettingRow from '@/components/SettingRow'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import SettingsSection from '@/components/SettingsSection'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Badge } from '@/components/ui/badge'
@@ -18,13 +18,9 @@ import type { UpdatePreferencesRequest, User } from '@/types/auth'
 
 function Section({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
-    <Card>
-      <CardHeader className="pb-2 sm:pb-2">
-        <CardTitle>{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-      </CardHeader>
-      <CardContent>{children}</CardContent>
-    </Card>
+    <SettingsSection title={title} description={description}>
+      {children}
+    </SettingsSection>
   )
 }
 

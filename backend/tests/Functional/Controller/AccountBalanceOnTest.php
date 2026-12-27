@@ -15,8 +15,8 @@ use Symfony\Bundle\FrameworkBundle\KernelBrowser;
 
 /**
  * The accounts list and an account's page show the balance at the end of a
- * day: the last day of the period the app has selected (`?on=`), else today.
- * What is dated after it isn't there yet.
+ * day: the last day of the period the app has selected (`?on=`), never later
+ * than today, else today. What is dated after it isn't there yet.
  */
 class AccountBalanceOnTest extends WebTestCaseBase
 {
@@ -44,8 +44,10 @@ class AccountBalanceOnTest extends WebTestCaseBase
 
         // Today: next year's rent isn't there yet.
         $this->assertSame('1000.0000', $this->request('GET', "/api/accounts/$wallet")['currentBalance']);
+        // A day still to come is read as today: the rent counts once its day comes.
+        $today = (new \DateTimeImmutable('now', new \DateTimeZone($this->user->getTimezone())))->format('Y-m-d');
         $atNextYear = $this->request('GET', "/api/accounts/$wallet?on=$nextYear");
-        $this->assertSame(['200.0000', $nextYear], [$atNextYear['currentBalance'], $atNextYear['balanceDate']]);
+        $this->assertSame(['1000.0000', $today], [$atNextYear['currentBalance'], $atNextYear['balanceDate']]);
         // Before the opening balance's date, not even that.
         $this->assertSame('0.0000', $this->request('GET', '/api/accounts/asset?on=2025-12-31')['items'][0]['currentBalance']);
     }

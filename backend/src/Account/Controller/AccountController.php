@@ -242,13 +242,14 @@ class AccountController extends AbstractController
 
     /**
      * The day the balances are read at: `?on=Y-m-d` (the app sends the last
-     * day of the selected period), else today in the user's timezone.
+     * day of the selected period), never later than today in the user's
+     * timezone; today when not given.
      */
     private function balanceDay(Request $request): \DateTimeImmutable
     {
         $on = $request->query->get('on');
         if ($on !== null) {
-            return CalendarRange::day((string) $on);
+            return CalendarRange::balanceDay(CalendarRange::day((string) $on), $this->getCurrentUser());
         }
 
         return $this->today();
@@ -256,7 +257,7 @@ class AccountController extends AbstractController
 
     private function today(): \DateTimeImmutable
     {
-        return CalendarRange::day((new \DateTimeImmutable('now', new \DateTimeZone($this->getCurrentUser()->getTimezone())))->format('Y-m-d'));
+        return CalendarRange::today($this->getCurrentUser());
     }
 
     private function toResponse(\App\Entity\Account $account, ?\DateTimeImmutable $on = null): AccountResponse

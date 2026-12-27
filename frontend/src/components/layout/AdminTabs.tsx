@@ -2,7 +2,7 @@ import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import SegmentedControl from '@/components/ui/segmented-control'
 
-/** The administration's pages, at the top of each of them (the header menu is the other way in). */
+/** The administration's pages, at the top of each of them on larger screens; phones reach them from Settings. */
 export default function AdminTabs() {
   const { t } = useTranslation()
   const location = useLocation()
@@ -16,6 +16,7 @@ export default function AdminTabs() {
   const current = links.find((link) => link.value === location.pathname)?.value ?? links[0].value
 
   return (
+    <div className="max-md:hidden">
     <SegmentedControl
       label={t('admin.title')}
       options={links}
@@ -23,5 +24,6 @@ export default function AdminTabs() {
       onChange={(href) => navigate(href, { replace: true })}
       scrollMemoryKey="admin"
     />
+    </div>
   )
 }

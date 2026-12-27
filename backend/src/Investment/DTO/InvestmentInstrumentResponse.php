@@ -22,6 +22,8 @@ final readonly class InvestmentInstrumentResponse
         public string $updatedAt,
         /** The detail only: the latest price recorded (imported or the user's), whatever the period shown. */
         public ?InvestmentPriceResponse $latestPrice = null,
+        /** What its value follows (equity, bond, money_market, other); null = not said. */
+        public ?string $assetClass = null,
     ) {
     }
 
@@ -39,6 +41,7 @@ final readonly class InvestmentInstrumentResponse
             createdAt: $instrument->getCreatedAt()->format(\DateTimeInterface::ATOM),
             updatedAt: $instrument->getUpdatedAt()->format(\DateTimeInterface::ATOM),
             latestPrice: $latestPrice !== null ? InvestmentPriceResponse::fromEntity($latestPrice) : null,
+            assetClass: $instrument->getAssetClass()?->value,
         );
     }
 }

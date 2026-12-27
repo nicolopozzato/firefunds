@@ -83,6 +83,23 @@ final class CalendarRange
         return $day;
     }
 
+    /** Today in the user's timezone, at midnight like the other days. */
+    public static function today(User $user): \DateTimeImmutable
+    {
+        return self::day((new \DateTimeImmutable('now', new \DateTimeZone($user->getTimezone())))->format('Y-m-d'));
+    }
+
+    /**
+     * The day a balance is read at for a period ending on `$last`: that day
+     * when it is past, today when it is still to come. A balance is never
+     * read in the future, where transactions already entered with a later
+     * date would count before they happen.
+     */
+    public static function balanceDay(\DateTimeImmutable $last, User $user): \DateTimeImmutable
+    {
+        return min($last, self::today($user));
+    }
+
     public static function isSupportedYear(int $year): bool
     {
         return $year >= self::MIN_YEAR && $year <= self::MAX_YEAR;

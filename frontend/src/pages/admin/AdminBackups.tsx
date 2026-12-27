@@ -1,12 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import SettingsSection from '@/components/SettingsSection'
 import { toast } from 'sonner'
 import { Download, TriangleAlert } from 'lucide-react'
 import AdminTabs from '@/components/layout/AdminTabs'
 import PageHeader from '@/components/PageHeader'
 import SettingRow from '@/components/SettingRow'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -43,48 +43,56 @@ function BackupSettingsCard() {
     }
   }, [overview])
 
-  const days = Number(retentionDays)
-  const valid = Number.isInteger(days) && days >= 1 && days <= MAX_RETENTION_DAYS
-  const dirty =
-    !!overview &&
-    (enabled !== overview.enabled || (enabled && (intervalHours !== overview.intervalHours || days !== overview.retentionDays)))
-
-  const handleSubmit = async (event: FormEvent) => {
-    event.preventDefault()
+  // Saved as soon as it changes, like the preferences: no Save button.
+  const save = async (next: { enabled: boolean; intervalHours: number; retentionDays: number }) => {
     if (!overview) return
     try {
-      // Switched off, the other two stay as they were.
-      await update.mutateAsync({
-        enabled,
-        intervalHours: enabled ? intervalHours : overview.intervalHours,
-        retentionDays: enabled ? days : overview.retentionDays,
-      })
-      toast.success(t('admin.backups.settingsSaved'))
+      await update.mutateAsync(next)
     } catch (error) {
       toast.error(handleApiError(error))
     }
   }
+  const current = () => ({ enabled, intervalHours, retentionDays: overview?.retentionDays ?? 14 })
+
+  const saveRetention = () => {
+    const days = Number(retentionDays)
+    if (!overview) return
+    if (!Number.isInteger(days) || days < 1 || days > MAX_RETENTION_DAYS) {
+      setRetentionDays(String(overview.retentionDays))
+      return
+    }
+    if (days !== overview.retentionDays) void save({ ...current(), retentionDays: days })
+  }
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t('admin.backups.automatic')}</CardTitle>
-        <CardDescription>{t('admin.backups.automaticDescription')}</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <SettingsSection title={t('admin.backups.automatic')} description={t('admin.backups.automaticDescription')}>
         {isLoading ? (
           <Skeleton className="h-24 w-full" />
         ) : (
-          <form onSubmit={handleSubmit}>
+          <div>
             <div className="divide-y">
               <SettingRow label={t('admin.backups.enabled')} htmlFor="backupEnabled">
-                <Switch id="backupEnabled" checked={enabled} onCheckedChange={setEnabled} />
+                <Switch
+                  id="backupEnabled"
+                  checked={enabled}
+                  disabled={update.isPending}
+                  onCheckedChange={(checked) => {
+                    setEnabled(checked)
+                    void save({ ...current(), enabled: checked })
+                  }}
+                />
               </SettingRow>
 
               {enabled && (
                 <>
                   <SettingRow label={t('admin.backups.interval')}>
-                    <Select value={String(intervalHours)} onValueChange={(value) => setIntervalHours(Number(value))}>
+                    <Select
+                      value={String(intervalHours)}
+                      onValueChange={(value) => {
+                        setIntervalHours(Number(value))
+                        void save({ ...current(), intervalHours: Number(value) })
+                      }}
+                    >
                       <SelectTrigger className="sm:w-44">
                         <SelectValue />
                       </SelectTrigger>
@@ -110,6 +118,8 @@ function BackupSettingsCard() {
                         className="w-24"
                         value={retentionDays}
                         onChange={(e) => setRetentionDays(e.target.value)}
+                        onBlur={saveRetention}
+                        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
                       />
                       <span className="text-sm text-muted-foreground">{t('admin.backups.days')}</span>
                     </div>
@@ -117,16 +127,9 @@ function BackupSettingsCard() {
                 </>
               )}
             </div>
-
-            <div className="mt-6 flex justify-end">
-              <Button type="submit" disabled={update.isPending || !dirty || (enabled && !valid)}>
-                {t('common.save')}
-              </Button>
-            </div>
-          </form>
+          </div>
         )}
-      </CardContent>
-    </Card>
+      </SettingsSection>
   )
 }
 
@@ -190,17 +193,16 @@ export default function AdminBackups() {
 
       <BackupSettingsCard />
 
-      <Card>
-        <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
-          <div className="space-y-1.5">
-            <CardTitle>{t('admin.backups.saved')}</CardTitle>
-            <CardDescription>{t('admin.backups.savedDescription')}</CardDescription>
-          </div>
-          <Button onClick={backupNow} disabled={create.isPending} className="shrink-0">
+      <SettingsSection
+        title={t('admin.backups.saved')}
+        description={t('admin.backups.savedDescription')}
+        contentClassName="px-0 py-0"
+        actions={
+          <Button size="sm" onClick={backupNow} disabled={create.isPending}>
             {create.isPending ? t('admin.backups.creating') : t('admin.backups.now')}
           </Button>
-        </CardHeader>
-        <CardContent>
+        }
+      >
           {isLoading ? (
             <Skeleton className="h-48 w-full rounded-xl" />
           ) : overview && overview.backups.length > 0 ? (
@@ -223,10 +225,9 @@ export default function AdminBackups() {
           ) : (
             <div className="py-12 text-center text-sm text-muted-foreground">{t('admin.backups.none')}</div>
           )}
-        </CardContent>
-      </Card>
+      </SettingsSection>
 
-      <p className="text-sm text-muted-foreground">{t('admin.backups.restoreHint')}</p>
+      <p className="px-4 text-xs text-muted-foreground">{t('admin.backups.restoreHint')}</p>
     </div>
   )
 }

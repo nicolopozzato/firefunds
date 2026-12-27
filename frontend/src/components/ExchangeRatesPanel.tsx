@@ -7,11 +7,8 @@ import ExchangeRateEditDialog from '@/components/ExchangeRateEditDialog'
 import { MobileListCard, MobileListRow, MobileListSkeleton } from '@/components/MobileList'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useExchangeRateDays, useExchangeRatesOverview } from '@/hooks/use-exchange-rates'
-import { useIsMobile } from '@/hooks/use-media-query'
 import { dateLocale, periodLabel } from '@/lib/report-format'
 import { cn, currencySymbolFor, formatDateTime, formatExchangeRate } from '@/lib/utils'
 import type { ExchangeRate, ExchangeRateCurrency } from '@/types/exchange-rate'
@@ -24,7 +21,6 @@ import Stepper from '@/components/Stepper'
  */
 export default function ExchangeRatesPanel() {
   const { t, i18n } = useTranslation()
-  const isMobile = useIsMobile()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: overview, isLoading: isOverviewLoading } = useExchangeRatesOverview()
   const [month, setMonth] = useState(() => startOfMonth(new Date()))
@@ -87,8 +83,6 @@ export default function ExchangeRatesPanel() {
 
   return (
     <div className="space-y-4">
-      <p className="max-w-3xl text-sm text-muted-foreground">{t('exchangeRates.description', { own })}</p>
-
       {isOverviewLoading ? (
         <Skeleton className="h-40 w-full rounded-xl" />
       ) : currency === undefined ? (
@@ -99,67 +93,28 @@ export default function ExchangeRatesPanel() {
           {selected && selected.status !== 'ok' && <RateStatusNote item={selected} own={own} />}
           {monthNavigator}
 
-          {isMobile ? (
-            isLoading ? (
-              <MobileListSkeleton rows={4} />
-            ) : (
-              <MobileListCard>
-                {rows.map((rate) => (
-                  <MobileListRow
-                    key={rate.date}
-                    title={formatDateTime(rate.date)}
-                    subtitle={
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        {sourceBadge(rate)}
-                        {originalNote(rate)}
-                      </span>
-                    }
-                    value={`${formatExchangeRate(rate.rate)} ${ownSymbol}`}
-                    valueClassName={cn(rate.source === 'filled' && 'text-muted-foreground')}
-                    onClick={() => setEditing(rate)}
-                  />
-                ))}
-              </MobileListCard>
-            )
+          {isLoading ? (
+            <MobileListSkeleton rows={4} />
           ) : (
-            <Card>
-              <CardContent className="pt-4 sm:pt-5">
-                {isLoading ? (
-                  <div className="space-y-2">
-                    {[0, 1, 2].map((i) => (
-                      <Skeleton key={i} className="h-8 w-full" />
-                    ))}
-                  </div>
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t('exchangeRates.date')}</TableHead>
-                        <TableHead className="text-right">{t('exchangeRates.rate', { currency })}</TableHead>
-                        <TableHead>{t('exchangeRates.origin')}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rows.map((rate) => (
-                        <TableRow key={rate.date} className="cursor-pointer" onClick={() => setEditing(rate)}>
-                          <TableCell className="whitespace-nowrap">{formatDateTime(rate.date)}</TableCell>
-                          <TableCell className={cn('text-right tabular-nums', rate.source === 'filled' && 'text-muted-foreground')}>
-                            {formatExchangeRate(rate.rate)} {ownSymbol}
-                          </TableCell>
-                          <TableCell>
-                            <span className="flex flex-wrap items-center gap-1.5">
-                              {sourceBadge(rate)}
-                              <span className="text-xs text-muted-foreground">{originalNote(rate)}</span>
-                            </span>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </CardContent>
-            </Card>
+            <MobileListCard>
+              {rows.map((rate) => (
+                <MobileListRow
+                  key={rate.date}
+                  title={formatDateTime(rate.date)}
+                  subtitle={
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      {sourceBadge(rate)}
+                      {originalNote(rate)}
+                    </span>
+                  }
+                  value={`${formatExchangeRate(rate.rate)} ${ownSymbol}`}
+                  valueClassName={cn(rate.source === 'filled' && 'text-muted-foreground')}
+                  onClick={() => setEditing(rate)}
+                />
+              ))}
+            </MobileListCard>
           )}
+          <p className="px-4 text-xs text-muted-foreground">{t('exchangeRates.description', { own })}</p>
         </div>
       )}
 

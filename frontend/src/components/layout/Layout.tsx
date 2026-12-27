@@ -1,6 +1,7 @@
 import { ReactNode, useEffect, useLayoutEffect, useRef } from 'react'
 import { useLocation, useNavigate, useNavigationType } from 'react-router-dom'
 import Sidebar from './Sidebar'
+import KeyboardShortcuts from './KeyboardShortcuts'
 import Header from './Header'
 import MobileTopBar from './MobileTopBar'
 import BottomNav from './BottomNav'
@@ -45,10 +46,18 @@ function useScrollRestoration(main: React.RefObject<HTMLElement>) {
   const location = useLocation()
   const navigationType = useNavigationType()
 
+  const lastPath = useRef(location.pathname)
+
   useLayoutEffect(() => {
     const element = main.current
     if (!element) return
-    const target = navigationType === 'POP' ? scrollPositions.get(location.key) ?? 0 : 0
+    const samePage = lastPath.current === location.pathname
+    lastPath.current = location.pathname
+    // The same page changing its address in place (a list loading more rows, a
+    // filter in the URL) stays where it is.
+    const target =
+      navigationType === 'REPLACE' && samePage ? element.scrollTop : navigationType === 'POP' ? scrollPositions.get(location.key) ?? 0 : 0
+    scrollPositions.set(location.key, target)
     element.scrollTop = target
 
     let frames = 0
@@ -66,7 +75,7 @@ function useScrollRestoration(main: React.RefObject<HTMLElement>) {
       cancelAnimationFrame(request)
       element.removeEventListener('scroll', remember)
     }
-  }, [main, location.key, navigationType])
+  }, [main, location.key, location.pathname, navigationType])
 }
 
 interface LayoutProps {
@@ -114,7 +123,7 @@ export default function Layout({ children }: LayoutProps) {
             {/* At least the window's height, so on a short page the signature sits at the bottom of the window. */}
             {/* Phones: room at the bottom for the navigation bar (and the home indicator under it), and at the top
                 for the top bar, which lies over the page (3.5rem high, under the status bar). */}
-            <div className="mx-auto flex min-h-full max-w-[1600px] flex-col px-4 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+4.5rem)] md:p-6">
+            <div className="mx-auto flex min-h-full max-w-[1600px] flex-col pl-[calc(env(safe-area-inset-left)+1rem)] pr-[calc(env(safe-area-inset-right)+1rem)] pb-[calc(env(safe-area-inset-bottom)+6.5rem)] pt-[calc(env(safe-area-inset-top)+4.5rem)] md:p-6">
               <ExchangeRateWarning />
               {/* Keyed by the page too: each page that opens fades in (page-enter). */}
               <div key={`${location.pathname}:${amountsHidden ? 'hidden' : 'shown'}`} className="page-enter">
@@ -129,7 +138,7 @@ export default function Layout({ children }: LayoutProps) {
         </div>
       </div>
 
-      {isMobile && <BottomNav />}
+      {isMobile ? <BottomNav /> : <KeyboardShortcuts />}
       <UpdateDialog />
     </div>
   )

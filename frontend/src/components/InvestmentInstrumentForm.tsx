@@ -1,12 +1,11 @@
+import NumberInput from '@/components/NumberInput'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import PageHeader from '@/components/PageHeader'
-import FormSection from '@/components/FormSection'
+import FormRow, { FormRowGroup } from '@/components/FormRow'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import {
   Select,
   SelectContent,
@@ -21,11 +20,11 @@ import Combobox from '@/components/Combobox'
 import { handleApiError } from '@/lib/error-handler'
 import { useAuth } from '@/contexts/AuthContext'
 import { formatRate, rateFromWhiteListShare } from '@/lib/capital-gains-tax'
-import type { InvestmentInstrument, InvestmentInstrumentType } from '@/types/investment'
+import type { InvestmentAssetClass, InvestmentInstrument, InvestmentInstrumentType } from '@/types/investment'
 import FormActions from '@/components/FormActions'
-import { numberFormatter } from '@/lib/utils'
 
 const INSTRUMENT_TYPES: InvestmentInstrumentType[] = ['etf', 'stock', 'bond', 'fund', 'cryptocurrency', 'other']
+const ASSET_CLASSES: InvestmentAssetClass[] = ['equity', 'bond', 'money_market', 'other']
 
 const basePath = '/investments/instruments'
 
@@ -36,6 +35,8 @@ interface InvestmentInstrumentFormProps {
 interface FormState {
   name: string
   type: InvestmentInstrumentType | ''
+  /** 'none': not said, counted as invested. */
+  assetClass: InvestmentAssetClass | 'none'
   ticker: string
   yahooTicker: string
   isin: string
@@ -48,6 +49,7 @@ function initialState(instrument?: InvestmentInstrument): FormState {
   return {
     name: instrument?.name ?? '',
     type: instrument?.type ?? '',
+    assetClass: instrument?.assetClass ?? 'none',
     ticker: instrument?.ticker ?? '',
     yahooTicker: instrument?.yahooTicker ?? '',
     isin: instrument?.isin ?? '',
@@ -100,6 +102,7 @@ export default function InvestmentInstrumentForm({ instrument }: InvestmentInstr
       isin: form.isin || null,
       capitalGainsTaxRate: form.capitalGainsTaxRate || null,
       currencyCode: form.currencyCode || undefined,
+      assetClass: form.assetClass === 'none' ? null : form.assetClass,
     }
 
     try {
@@ -115,33 +118,22 @@ export default function InvestmentInstrumentForm({ instrument }: InvestmentInstr
     }
   }
 
+  const upper = { autoCapitalize: 'characters', autoCorrect: 'off', spellCheck: false } as const
+
   return (
-    <div className="max-w-3xl space-y-6">
-      <PageHeader
-        title={t(isEditing ? 'investmentInstruments.editTitle' : 'investmentInstruments.add')}
-        description={t('investmentInstruments.description')}
-      />
+    <div className="mx-auto max-w-xl space-y-5">
+      <h1 className="page-title">{t(isEditing ? 'investmentInstruments.editTitle' : 'investmentInstruments.add')}</h1>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <FormSection title={t('investmentInstruments.sectionGeneral')} contentClassName="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-2 sm:col-span-2">
-              <Label htmlFor="name">{t('investmentInstruments.name')}</Label>
-              <Input
-                id="name"
-                required
-                value={form.name}
-                onChange={(e) => setForm({ ...form, name: e.target.value })}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="type">{t('investmentInstruments.type')}</Label>
-              <Select
-                value={form.type}
-                onValueChange={(value) => setForm({ ...form, type: value as InvestmentInstrumentType })}
-              >
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <div className="space-y-2">
+          <FormRowGroup>
+            <FormRow wide>
+              <Input id="name" required value={form.name} placeholder={t('investmentInstruments.name')} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </FormRow>
+            <FormRow label={t('investmentInstruments.type')} htmlFor="type">
+              <Select value={form.type} onValueChange={(value) => setForm({ ...form, type: value as InvestmentInstrumentType })}>
                 <SelectTrigger id="type">
-                  <SelectValue placeholder={t('investmentInstruments.selectType')} />
+                  <SelectValue placeholder={t('transactionForm.choose')} />
                 </SelectTrigger>
                 <SelectContent>
                   {INSTRUMENT_TYPES.map((type) => (
@@ -151,10 +143,23 @@ export default function InvestmentInstrumentForm({ instrument }: InvestmentInstr
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-
-            <div className="space-y-2 sm:col-span-2">
-              <Label>{t('investmentInstruments.currency')}</Label>
+            </FormRow>
+            <FormRow label={t('investmentInstruments.assetClass')} htmlFor="assetClass">
+              <Select value={form.assetClass} onValueChange={(value) => setForm({ ...form, assetClass: value as FormState['assetClass'] })}>
+                <SelectTrigger id="assetClass">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">{t('instrumentClass.none')}</SelectItem>
+                  {ASSET_CLASSES.map((assetClass) => (
+                    <SelectItem key={assetClass} value={assetClass}>
+                      {t(`instrumentClass.${assetClass}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormRow>
+            <FormRow label={t('investmentInstruments.currency')}>
               <Combobox
                 options={currencyOptions}
                 value={form.currencyCode}
@@ -162,88 +167,56 @@ export default function InvestmentInstrumentForm({ instrument }: InvestmentInstr
                 placeholder={t('investmentInstruments.currencyAutomatic')}
                 clearable={!isEditing}
               />
-              <p className="text-xs text-muted-foreground">{t('investmentInstruments.currencyHint')}</p>
-            </div>
-        </FormSection>
+            </FormRow>
+          </FormRowGroup>
+          <p className="px-4 text-xs text-muted-foreground">{t('investmentInstruments.assetClassHint')}</p>
+        </div>
 
-        <FormSection title={t('investmentInstruments.sectionCodes')} optional contentClassName="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-2">
-              <Label htmlFor="ticker">{t('investmentInstruments.ticker')}</Label>
-              <Input
-                id="ticker"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck={false}
-                value={form.ticker}
-                onChange={(e) => setForm({ ...form, ticker: e.target.value.toUpperCase() })}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="isin">{t('investmentInstruments.isin')}</Label>
-              <Input
-                id="isin"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck={false}
-                className="font-mono"
-                value={form.isin}
-                onChange={(e) => setForm({ ...form, isin: e.target.value.toUpperCase() })}
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="yahooTicker">{t('investmentInstruments.yahooTicker')}</Label>
+        <section className="space-y-2">
+          <h2 className="group-label px-1">{t('investmentInstruments.sectionCodes')}</h2>
+          <FormRowGroup>
+            <FormRow label={t('investmentInstruments.ticker')} htmlFor="ticker">
+              <Input id="ticker" {...upper} value={form.ticker} onChange={(e) => setForm({ ...form, ticker: e.target.value.toUpperCase() })} />
+            </FormRow>
+            <FormRow label={t('investmentInstruments.isin')} htmlFor="isin">
+              <Input id="isin" {...upper} className="font-mono" value={form.isin} onChange={(e) => setForm({ ...form, isin: e.target.value.toUpperCase() })} />
+            </FormRow>
+            <FormRow label={t('investmentInstruments.yahooTicker')} htmlFor="yahooTicker">
               <Input
                 id="yahooTicker"
-                autoCapitalize="characters"
-                autoCorrect="off"
-                spellCheck={false}
-                placeholder={t('investmentInstruments.yahooTickerPlaceholder')}
+                {...upper}
+                placeholder={form.ticker || t('investmentInstruments.yahooTickerPlaceholder')}
                 value={form.yahooTicker}
                 onChange={(e) => setForm({ ...form, yahooTicker: e.target.value.toUpperCase() })}
               />
-              <p className="text-xs text-muted-foreground">{t('investmentInstruments.yahooTickerHint')}</p>
-            </div>
-        </FormSection>
+            </FormRow>
+          </FormRowGroup>
+          <p className="px-4 text-xs text-muted-foreground">{t('investmentInstruments.yahooTickerHint')}</p>
+        </section>
 
-        <FormSection title={t('investmentInstruments.sectionTax')} optional contentClassName="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-2">
-              <Label htmlFor="capitalGainsTaxRate">{t('investmentInstruments.capitalGainsTaxRate')}</Label>
-              <Input
+        <section className="space-y-2">
+          <h2 className="group-label px-1">{t('investmentInstruments.sectionTax')}</h2>
+          <FormRowGroup>
+            <FormRow label={t('investmentInstruments.capitalGainsTaxRate')} htmlFor="capitalGainsTaxRate">
+              <NumberInput
                 id="capitalGainsTaxRate"
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0"
-                max="100"
                 className="tabular-nums"
-                placeholder={t('investmentInstruments.capitalGainsTaxRatePlaceholder', { rate: formatRate(userRate) })}
+                placeholder={formatRate(userRate)}
                 value={form.capitalGainsTaxRate}
-                onChange={(e) => handleRateChange(e.target.value)}
+                onValueChange={(value) => handleRateChange(value)}
               />
-              <p className="text-xs text-muted-foreground">
-                {t('investmentInstruments.capitalGainsTaxRateHint', { rate: formatRate(userRate) })}
-              </p>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="whiteListShare">{t('investmentInstruments.whiteListShare')}</Label>
-              <Input
+            </FormRow>
+            <FormRow label={t('investmentInstruments.whiteListShare')} htmlFor="whiteListShare">
+              <NumberInput
                 id="whiteListShare"
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0"
-                max="100"
                 className="tabular-nums"
-                placeholder={numberFormatter({ minimumFractionDigits: 2 }).format(78.08)}
                 value={whiteListShare}
-                onChange={(e) => handleWhiteListShareChange(e.target.value)}
+                onValueChange={(value) => handleWhiteListShareChange(value)}
               />
-              <p className="text-xs text-muted-foreground">{t('investmentInstruments.whiteListShareHint')}</p>
-            </div>
-        </FormSection>
+            </FormRow>
+          </FormRowGroup>
+          <p className="px-4 text-xs text-muted-foreground">{t('investmentInstruments.capitalGainsTaxRateHint', { rate: formatRate(userRate) })}</p>
+        </section>
 
         <FormActions>
           <Button type="button" variant="outline" onClick={() => navigate(basePath)}>

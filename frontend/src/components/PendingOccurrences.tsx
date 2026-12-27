@@ -1,3 +1,4 @@
+import NumberInput from '@/components/NumberInput'
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -6,8 +7,6 @@ import { Check, Link2 } from 'lucide-react'
 import RecurringKindIcon from '@/components/RecurringKindIcon'
 import { recurringAmountClass } from '@/lib/recurring'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
 import { useConfirmOccurrence, useLinkableTransactions, useLinkOccurrence, useSkipOccurrence } from '@/hooks/use-recurring'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from '@/components/ui/drawer'
@@ -27,16 +26,14 @@ export default function PendingOccurrences({ occurrences }: { occurrences: Occur
   const { t } = useTranslation()
 
   return (
-    <Card className="border-info/40">
-      <CardHeader>
-        <CardTitle className="text-base">{t('recurring.pendingTitle', { count: occurrences.length })}</CardTitle>
-      </CardHeader>
-      <CardContent className="divide-y p-0 sm:p-0">
+    <section className="space-y-2">
+      <h2 className="group-label px-1">{t('recurring.pendingTitle', { count: occurrences.length })}</h2>
+      <div className="list-group divide-y divide-border/70">
         {occurrences.map((occurrence) => (
           <PendingRow key={occurrence.recurring.id} occurrence={occurrence} />
         ))}
-      </CardContent>
-    </Card>
+      </div>
+    </section>
   )
 }
 
@@ -62,7 +59,7 @@ function PendingPurchaseRow({ occurrence }: { occurrence: Occurrence }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <RecurringKindIcon kind={recurring.kind} />
         <div className="min-w-0">
@@ -111,7 +108,7 @@ function PendingMoneyRow({ occurrence }: { occurrence: Occurrence }) {
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3 sm:px-5">
+    <div className="flex flex-wrap items-center gap-x-4 gap-y-3 px-4 py-3">
       <div className="flex min-w-0 flex-1 items-center gap-3">
         <RecurringKindIcon kind={recurring.kind} />
         <div className="min-w-0">
@@ -122,16 +119,14 @@ function PendingMoneyRow({ occurrence }: { occurrence: Occurrence }) {
           </div>
         </div>
       </div>
-      <div className="flex w-full items-center gap-2 sm:w-auto">
-        <div className="relative flex-1 sm:w-32 sm:flex-none">
-          <Input
-            type="number"
-            inputMode="decimal"
-            step="0.01"
+      {/* Phones: the amount on its own line, the buttons under it; one line on larger screens. */}
+      <div className="flex w-full flex-wrap items-center justify-end gap-2 sm:w-auto sm:flex-nowrap">
+        <div className="relative w-full sm:w-32">
+          <NumberInput
             aria-label={t('recurring.amountPaid')}
             className={cn('pr-8 text-right tabular-nums', recurringAmountClass(recurring.kind))}
             value={amount}
-            onChange={(e) => setAmount(e.target.value)}
+            onValueChange={(value) => setAmount(value)}
           />
           <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
             {currencySymbolFor(recurring.currency)}

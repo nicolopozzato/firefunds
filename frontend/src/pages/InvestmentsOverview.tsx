@@ -1,27 +1,24 @@
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import type React from 'react'
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
 import PageHeader from '@/components/PageHeader'
-import { InvestmentSectionTabs } from '@/components/layout/SectionTabs'
+import Hero from '@/components/Hero'
+import { WealthSectionTabs } from '@/components/layout/SectionTabs'
 import PositionMiniChart from '@/components/PositionMiniChart'
-import OpenPositionCard, { PositionStat } from '@/components/OpenPositionCard'
 import PieChart from '@/components/PieChart'
 import MonthlyFlowsChart from '@/components/MonthlyFlowsChart'
 import AfterTaxTooltip from '@/components/AfterTaxTooltip'
 import EmptyValue from '@/components/EmptyValue'
-import Stat from '@/components/Stat'
-import { Card, CardContent } from '@/components/ui/card'
+import { MobileListCard, MobileListRow } from '@/components/MobileList'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { useInvestmentPortfolio } from '@/hooks/use-investments'
-import { useIsMobile } from '@/hooks/use-media-query'
 import { useTimeframe } from '@/contexts/TimeframeContext'
 import { cn, formatMoney, formatPercent, formatQuantity, moneyColorClass } from '@/lib/utils'
 import type { PortfolioPosition } from '@/types/investment'
 import type { DistributionEntry } from '@/types/transaction'
 import LoadFailed from '@/components/LoadFailed'
 import EmptyState from '@/components/EmptyState'
-
 function signed(amount: string, text: string): string {
   return `${Number(amount) >= 0 ? '+' : ''}${text}`
 }
@@ -41,81 +38,30 @@ function valueByAccount(positions: PortfolioPosition[]): DistributionEntry[] {
   return [...byAccount.values()]
 }
 
-function PositionAccounts({ position, currencySymbol }: { position: PortfolioPosition; currencySymbol: string | null }) {
+/** One instrument across every account: its units and share, its value and gain; it opens the instrument. */
+function PositionRow({ position, currencySymbol }: { position: PortfolioPosition; currencySymbol: string | null }) {
   const { t } = useTranslation()
-  const isMobile = useIsMobile()
-
-  const gainOf = (holding: PortfolioPosition['accounts'][number]) =>
-    holding.gainAmount !== null && holding.gainPercent !== null ? (
-      <>
-        {signed(holding.gainAmount, formatMoney(holding.gainAmount, currencySymbol))}
-        <span className="ml-1.5 text-xs">({signed(holding.gainPercent, formatPercent(holding.gainPercent))})</span>
-      </>
-    ) : (
-      <EmptyValue />
-    )
-
-  // Phones: five columns don't fit in the card, so each account is a block
-  // with its figures two by two, as the position's own ones above.
-  if (isMobile) {
-    return (
-      <div className="divide-y border-t">
-        {position.accounts.map((holding) => (
-          <div key={holding.accountId} className="space-y-2 py-3 last:pb-0">
-            <Link to={`/accounts/asset/${holding.accountId}`} className="block truncate text-sm font-medium text-link">
-              {holding.accountName}
-            </Link>
-            <div className="grid grid-cols-2 gap-x-6 gap-y-2">
-              <PositionStat label={t('accountDetail.positionQuantity')}>{formatQuantity(holding.quantity)}</PositionStat>
-              <PositionStat label={t('accountDetail.positionAverageCost')}>
-                {formatMoney(holding.averageCost, currencySymbol)}
-              </PositionStat>
-              <PositionStat label={t('accountDetail.positionValue')}>
-                {holding.currentValue !== null ? formatMoney(holding.currentValue, currencySymbol) : <EmptyValue />}
-              </PositionStat>
-              <PositionStat label={t('accountDetail.gain')}>
-                <span className={cn(holding.gainAmount !== null && moneyColorClass(holding.gainAmount))}>{gainOf(holding)}</span>
-              </PositionStat>
-            </div>
-          </div>
-        ))}
-      </div>
-    )
-  }
+  const navigate = useNavigate()
 
   return (
-    <div className="border-t pt-3">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t('investmentsOverview.account')}</TableHead>
-            <TableHead className="text-right">{t('accountDetail.positionQuantity')}</TableHead>
-            <TableHead className="text-right">{t('accountDetail.positionAverageCost')}</TableHead>
-            <TableHead className="text-right">{t('accountDetail.positionValue')}</TableHead>
-            <TableHead className="text-right">{t('accountDetail.gain')}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {position.accounts.map((holding) => (
-            <TableRow key={holding.accountId}>
-              <TableCell>
-                <Link to={`/accounts/asset/${holding.accountId}`} className="font-medium text-link">
-                  {holding.accountName}
-                </Link>
-              </TableCell>
-              <TableCell className="text-right tabular-nums">{formatQuantity(holding.quantity)}</TableCell>
-              <TableCell className="text-right tabular-nums">{formatMoney(holding.averageCost, currencySymbol)}</TableCell>
-              <TableCell className="text-right tabular-nums">
-                {holding.currentValue !== null ? formatMoney(holding.currentValue, currencySymbol) : <EmptyValue />}
-              </TableCell>
-              <TableCell className={cn('text-right tabular-nums', holding.gainAmount !== null && moneyColorClass(holding.gainAmount))}>
-                {gainOf(holding)}
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
+    <MobileListRow
+      onClick={() => navigate(`/investments/instruments/${position.instrumentId}`)}
+      title={position.instrumentTicker ?? position.instrumentName}
+      subtitle={[
+        t('investmentsOverview.units', { quantity: formatQuantity(position.quantity) }),
+        position.portfolioShare !== null ? t('investmentsOverview.ofPortfolio', { percent: formatPercent(position.portfolioShare, 0) }) : null,
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+      value={position.currentValue !== null ? formatMoney(position.currentValue, currencySymbol) : <EmptyValue />}
+      valueDetail={
+        position.gainAmount !== null && position.gainPercent !== null ? (
+          <span className={moneyColorClass(position.gainAmount)}>
+            {signed(position.gainAmount, formatMoney(position.gainAmount, currencySymbol))} ({signed(position.gainPercent, formatPercent(position.gainPercent))})
+          </span>
+        ) : undefined
+      }
+    />
   )
 }
 
@@ -128,8 +74,8 @@ export default function InvestmentsOverview() {
 
   const header = (
     <>
-      <PageHeader title={t('investmentsOverview.title')} description={t('investmentsOverview.description')} />
-      <InvestmentSectionTabs />
+      <PageHeader title={t('investmentsOverview.title')} />
+      <WealthSectionTabs />
     </>
   )
 
@@ -139,11 +85,11 @@ export default function InvestmentsOverview() {
 
   if (isLoading || !portfolio) {
     return (
-      <div className="space-y-4 md:space-y-6">
+      <div className="space-y-5">
         {header}
-        <Skeleton className="h-28 w-full rounded-xl" />
-        <Skeleton className="h-96 w-full rounded-xl" />
-        <Skeleton className="h-56 w-full rounded-xl" />
+        <Skeleton className="h-24 w-2/3" />
+        <Skeleton className="h-40 w-full rounded-[20px]" />
+        <Skeleton className="h-72 w-full rounded-[20px]" />
       </div>
     )
   }
@@ -151,79 +97,64 @@ export default function InvestmentsOverview() {
   const currency = portfolio.currencySymbol
 
   return (
-    <div className="space-y-4 md:space-y-6">
+    <div className="space-y-5 md:space-y-6">
       {header}
 
-      <Card>
-        {/* The portfolio's value first, the figures it is made of in a row under it. */}
-        <CardContent className="space-y-5 pt-4 sm:pt-5">
-          <Stat
-            size="xl"
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
+        <div className="min-w-0 space-y-5">
+          <Hero
             label={t('investmentsOverview.marketValue')}
             value={
               <AfterTaxTooltip variant="value" amount={portfolio.marketValue} estimatedTax={portfolio.estimatedTax} currencySymbol={currency}>
                 {formatMoney(portfolio.marketValue, currency)}
               </AfterTaxTooltip>
             }
+            detail={
+              <span className={moneyColorClass(portfolio.gainAmount)}>
+                {t('investmentsOverview.gainSincePurchase', {
+                  amount: signed(portfolio.gainAmount, formatMoney(portfolio.gainAmount, currency)),
+                  percent: signed(portfolio.gainPercent, formatPercent(portfolio.gainPercent)),
+                })}
+              </span>
+            }
           />
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-4 lg:grid-cols-4">
-            <Stat label={t('investmentsOverview.costBasis')} value={formatMoney(portfolio.costBasis, currency)} />
-            <Stat
-              label={t('accountDetail.gain')}
-              valueClassName={moneyColorClass(portfolio.gainAmount)}
-              value={
-                <AfterTaxTooltip variant="gain" amount={portfolio.gainAmount} estimatedTax={portfolio.estimatedTax} currencySymbol={currency}>
-                  {signed(portfolio.gainAmount, formatMoney(portfolio.gainAmount, currency))}
-                </AfterTaxTooltip>
-              }
-              detail={signed(portfolio.gainPercent, formatPercent(portfolio.gainPercent))}
-            />
-            <Stat
-              label={t('investmentsOverview.cash')}
-              valueClassName={cn(Number(portfolio.cash) < 0 && 'text-negative')}
-              value={formatMoney(portfolio.cash, currency)}
-            />
-            <Stat
-              label={t('investmentsOverview.netWorthShare')}
-              value={portfolio.netWorthShare !== null ? formatPercent(portfolio.netWorthShare, 1) : <EmptyValue />}
-              detail={t('investmentsOverview.netWorthShareOf', { amount: formatMoney(portfolio.netWorth, currency) })}
-            />
-          </div>
-        </CardContent>
-      </Card>
 
-      <div className="surface p-4 sm:p-5">
-        <h3 className="mb-3 section-title">{t('investmentsOverview.valueTrend')}</h3>
-        <PositionMiniChart history={portfolio.history} currency={currency} height={300} />
+          <dl className="list-group divide-y divide-border/70">
+            <FigureRow label={t('investmentsOverview.costBasis')}>{formatMoney(portfolio.costBasis, currency)}</FigureRow>
+            <FigureRow label={t('investmentsOverview.estimatedTax')}>{formatMoney(portfolio.estimatedTax, currency)}</FigureRow>
+            <FigureRow label={t('investmentsOverview.cash')}>
+              <span className={cn(Number(portfolio.cash) < 0 && 'text-negative')}>{formatMoney(portfolio.cash, currency)}</span>
+            </FigureRow>
+            <FigureRow label={t('investmentsOverview.netWorthShare')}>
+              {portfolio.netWorthShare !== null ? (
+                <>
+                  {formatPercent(portfolio.netWorthShare, 1)}
+                  <span className="ml-1.5 text-muted-foreground">{t('investmentsOverview.netWorthShareOf', { amount: formatMoney(portfolio.netWorth, currency) })}</span>
+                </>
+              ) : (
+                <EmptyValue />
+              )}
+            </FigureRow>
+          </dl>
+        </div>
+
+        <section className="min-w-0 space-y-2">
+          <h2 className="group-label px-1">{t('investmentsOverview.positions')}</h2>
+          {portfolio.positions.length === 0 ? (
+            <div className="list-group">
+              <EmptyState title={t('investmentsOverview.noPositions')} />
+            </div>
+          ) : (
+            <MobileListCard>
+              {portfolio.positions.map((position) => (
+                <PositionRow key={position.instrumentId} position={position} currencySymbol={currency} />
+              ))}
+            </MobileListCard>
+          )}
+        </section>
       </div>
 
-      <div className="space-y-3">
-        <h2 className="section-title">{t('investmentsOverview.positions')}</h2>
-        {portfolio.positions.length === 0 ? (
-          <Card>
-            <EmptyState title={t('investmentsOverview.noPositions')} />
-          </Card>
-        ) : (
-          portfolio.positions.map((position) => (
-            <OpenPositionCard
-              key={position.instrumentId}
-              position={position}
-              currencySymbol={currency}
-              weight={position.portfolioShare}
-              weightLabel={t('investmentsOverview.positionWeight')}
-              extra={
-                position.netWorthShare !== null && (
-                  <div className="text-sm text-muted-foreground">
-                    {t('investmentsOverview.positionNetWorthShare', { percent: formatPercent(position.netWorthShare, 1) })}
-                  </div>
-                )
-              }
-            >
-              <PositionAccounts position={position} currencySymbol={currency} />
-            </OpenPositionCard>
-          ))
-        )}
-      </div>
+      <PositionMiniChart title={t('investmentsOverview.valueTrend')} history={portfolio.history} currency={currency} height={280} />
 
       {/* grid-cols-1: a column that can shrink, or a long legend widens the page on phones. */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -247,6 +178,15 @@ export default function InvestmentsOverview() {
         currency={currency}
         emptyLabel={t('charts.noData')}
       />
+    </div>
+  )
+}
+
+function FigureRow({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <div className="flex min-h-12 items-center justify-between gap-4 px-4 py-3">
+      <dt className="text-[0.9375rem] text-muted-foreground">{label}</dt>
+      <dd className="text-right text-[0.9375rem] font-semibold tabular-nums">{children}</dd>
     </div>
   )
 }

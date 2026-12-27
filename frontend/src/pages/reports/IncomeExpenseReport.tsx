@@ -3,9 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
 import { eachDayOfInterval, endOfMonth, format, parseISO, startOfMonth } from 'date-fns'
-import { ArrowDownCircle, ArrowUpCircle, Landmark, PiggyBank } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
-import StatCard from '@/components/StatCard'
 import MultiLineChart from '@/components/MultiLineChart'
 import PillGroup from '@/components/ui/pill-group'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -14,11 +12,12 @@ import ReportPeriodPicker from '@/components/reports/ReportPeriodPicker'
 import GroupedBarChart, { BarLegend } from '@/components/reports/GroupedBarChart'
 import CategoryTable, { type CategoryCell } from '@/components/reports/CategoryTable'
 import CategoryTransactionsDialog from '@/components/reports/CategoryTransactionsDialog'
+import ReportPeriodPanel from '@/components/reports/ReportPeriodPanel'
 import ReportAccountsTable from '@/components/reports/ReportAccountsTable'
 import ReportAccountsList from '@/components/reports/ReportAccountsList'
 import CategoryMobileList from '@/components/reports/CategoryMobileList'
 import { useIsMobile } from '@/hooks/use-media-query'
-import { ChangePercent, ReportCard, TooltipLine } from '@/components/reports/report-ui'
+import { ChangePercent, ReportCard, ReportSummary, SummaryRow, TooltipLine } from '@/components/reports/report-ui'
 import { useIncomeExpenseReport } from '@/hooks/use-reports'
 import { transactionsApi } from '@/lib/transactions-api'
 import { changePercent, dateLocale, formatReportRange, periodLabel, signedMoney } from '@/lib/report-format'
@@ -74,64 +73,49 @@ function SummaryCards({ report }: { report: ReportData }) {
       </span>
     ) : null
 
+  // What was saved is the page's figure; income, expenses and the net worth are the rows under it.
+  const perMonth = (amount: string) => t('reports.perMonth', { amount: formatMoney(Number(amount) / summary.months, currency) })
+
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-      <StatCard
-        title={t('reports.income')}
-        value={formatMoney(summary.income, currency)}
-        valueClassName="text-positive"
-        icon={ArrowDownCircle}
-        iconColor="green"
-        detail={versus(summary.income, previous?.income, true) ?? t('reports.perMonth', { amount: formatMoney(Number(summary.income) / summary.months, currency) })}
-      />
-      <StatCard
-        title={t('reports.expenses')}
-        value={formatMoney(summary.expenses, currency)}
-        valueClassName="text-negative"
-        icon={ArrowUpCircle}
-        iconColor="orange"
-        detail={versus(summary.expenses, previous?.expenses, false) ?? t('reports.perMonth', { amount: formatMoney(Number(summary.expenses) / summary.months, currency) })}
-      />
-      <StatCard
-        title={t('reports.saved')}
-        value={signedMoney(summary.balance, currency)}
-        valueClassName={moneyColorClass(summary.balance)}
-        icon={PiggyBank}
-        iconColor="blue"
+    <ReportSummary
+        label={t('reports.saved')}
+        value={<span className={cn(Number(summary.balance) < 0 && 'text-negative')}>{signedMoney(summary.balance, currency)}</span>}
         detail={
-          <span className="tabular-nums">
-            {summary.savingsRate !== null && t('reports.savingsRate', { rate: formatPercent(summary.savingsRate, 1) })}
-            {Number(summary.invested) !== 0 && (
-              <>
-                {summary.savingsRate !== null && ' · '}
-                {t('reports.ofWhichInvested', { amount: formatMoney(summary.invested, currency) })}
-              </>
-            )}
-            {previous && (
-              <>
-                {' · '}
-                {t('reports.versus', { amount: signedMoney(previous.balance, currency) })}
-              </>
-            )}
+          <span className="text-muted-foreground">
+            {[
+              summary.savingsRate !== null ? t('reports.savingsRate', { rate: formatPercent(summary.savingsRate, 1) }) : null,
+              Number(summary.invested) !== 0 ? t('reports.ofWhichInvested', { amount: formatMoney(summary.invested, currency) }) : null,
+              previous ? t('reports.versus', { amount: signedMoney(previous.balance, currency) }) : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </span>
         }
-      />
-      <StatCard
-        title={t('reports.netWorth')}
-        value={formatMoney(summary.netWorthEnd, currency)}
-        icon={Landmark}
-        iconColor="yellow"
-        detail={
-          <span className="tabular-nums">
-            <span className={moneyColorClass(summary.netWorthChange)}>{signedMoney(summary.netWorthChange, currency)}</span> {t('reports.inTheRange')}
-          </span>
-        }
-      />
-    </div>
+      >
+        <SummaryRow
+          label={t('reports.income')}
+          value={<span className="text-positive">{formatMoney(summary.income, currency)}</span>}
+          detail={versus(summary.income, previous?.income, true) ?? perMonth(summary.income)}
+        />
+        <SummaryRow
+          label={t('reports.expenses')}
+          value={formatMoney(summary.expenses, currency)}
+          detail={versus(summary.expenses, previous?.expenses, false) ?? perMonth(summary.expenses)}
+        />
+        <SummaryRow
+          label={t('reports.netWorth')}
+          value={formatMoney(summary.netWorthEnd, currency)}
+          detail={
+            <>
+              <span className={moneyColorClass(summary.netWorthChange)}>{signedMoney(summary.netWorthChange, currency)}</span> {t('reports.inTheRange')}
+            </>
+          }
+        />
+    </ReportSummary>
   )
 }
 
-function IncomeExpenseChart({ report }: { report: ReportData }) {
+function IncomeExpenseChart({ report, onSelect }: { report: ReportData; onSelect: (index: number) => void }) {
   const { t, i18n } = useTranslation()
   const locale = dateLocale(i18n.language)
   const { periods, comparison, by, currencySymbol: currency } = report
@@ -153,6 +137,7 @@ function IncomeExpenseChart({ report }: { report: ReportData }) {
         series={series}
         currency={currency}
         emptyLabel={t('charts.noData')}
+        onSelect={onSelect}
         tooltip={(index) => {
           const period = periods[index]
           const before = sameColumns ? comparison.periods[index] : null
@@ -177,7 +162,10 @@ function IncomeExpenseChart({ report }: { report: ReportData }) {
           )
         }}
       />
-      {periods.some((p) => p.partial) && <p className="mt-2 text-xs text-muted-foreground">{t('reports.partialNote')}</p>}
+      <p className="mt-2 text-xs text-muted-foreground">
+        {t('reports.tapForDetail')}
+        {periods.some((p) => p.partial) && ` · ${t('reports.partialNote')}`}
+      </p>
     </ReportCard>
   )
 }
@@ -194,6 +182,7 @@ function NetWorthChart({ report }: { report: ReportData }) {
   return (
     <ReportCard title={t('reports.netWorthTrend')}>
       <MultiLineChart
+        title={t('reports.netWorthTrend')}
         days={days}
         series={[{ id: 'net-worth', label: t('reports.netWorth'), color: NET_WORTH_COLOR, points: report.netWorth }]}
         formatValue={(value) => formatMoney(value, currency)}
@@ -216,6 +205,7 @@ export default function IncomeExpenseReport() {
   const locale = dateLocale(i18n.language)
   const [searchParams, setSearchParams] = useSearchParams()
   const [openCell, setOpenCell] = useState<CategoryCell | null>(null)
+  const [openPeriod, setOpenPeriod] = useState<number | null>(null)
   // Phones get lists instead of the wide tables.
   const isMobile = useIsMobile()
   const Categories = isMobile ? CategoryMobileList : CategoryTable
@@ -277,7 +267,7 @@ export default function IncomeExpenseReport() {
       />
       <ReportSectionTabs />
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 surface p-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         {span ? <ReportPeriodPicker span={span} onPreset={choosePreset} onRange={chooseRange} onShift={shift} /> : <Skeleton className="h-9 w-56" />}
         <PillGroup
           label={t('reports.columns')}
@@ -304,18 +294,14 @@ export default function IncomeExpenseReport() {
         <LoadFailed error={error} onRetry={() => void refetch()} />
       ) : isLoading || !report ? (
         <div className="space-y-4">
-          <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-            {[0, 1, 2, 3].map((index) => (
-              <Skeleton key={index} className="h-28 w-full rounded-xl" />
-            ))}
-          </div>
+          <Skeleton className="h-20 w-2/3" />
           <Skeleton className="h-80 w-full rounded-xl" />
           <Skeleton className="h-96 w-full rounded-xl" />
         </div>
       ) : (
         <div className={cn('space-y-4 transition-opacity md:space-y-6', isPlaceholderData && 'opacity-60')}>
           <SummaryCards report={report} />
-          <IncomeExpenseChart report={report} />
+          <IncomeExpenseChart report={report} onSelect={setOpenPeriod} />
 
           <div className="grid gap-4 md:gap-6 xl:grid-cols-2">
             {isMobile ? (
@@ -355,6 +341,18 @@ export default function IncomeExpenseReport() {
         </div>
       )}
 
+      {report && (
+        <ReportPeriodPanel
+          report={report}
+          index={openPeriod}
+          onClose={() => setOpenPeriod(null)}
+          onOpenCell={setOpenCell}
+          onFocus={(period) => {
+            setOpenPeriod(null)
+            chooseRange(parseISO(period.from), parseISO(period.to))
+          }}
+        />
+      )}
       <CategoryTransactionsDialog cell={openCell} currency={report?.currencySymbol ?? null} onClose={() => setOpenCell(null)} />
     </div>
   )

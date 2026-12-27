@@ -4,8 +4,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { authApi } from '@/lib/auth-api'
 import { handleApiError } from '@/lib/error-handler'
 import { Button } from '@/components/ui/button'
+import FormRow, { FormRowGroup } from '@/components/FormRow'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 
 /**
@@ -42,8 +42,8 @@ export default function ChooseNewPassword() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
-      <Card className="w-full max-w-md shadow-lg">
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
+      <Card className="w-full max-w-md border-0 bg-transparent shadow-none sm:border sm:bg-card">
         <CardHeader className="space-y-1">
           <CardTitle className="page-title text-center">{t('auth.newPasswordTitle')}</CardTitle>
           <CardDescription className="text-center">{t('auth.newPasswordDescription')}</CardDescription>
@@ -57,8 +57,8 @@ export default function ChooseNewPassword() {
             {/* For password managers: whose password this is. */}
             <input type="email" autoComplete="username" value={user?.email ?? ''} readOnly hidden />
 
-            <div className="space-y-2">
-              <Label htmlFor="newPassword">{t('profile.newPassword')}</Label>
+            <FormRowGroup>
+            <FormRow label={t('profile.newPassword')} htmlFor="newPassword" wide>
               <Input
                 id="newPassword"
                 type="password"
@@ -69,10 +69,8 @@ export default function ChooseNewPassword() {
                 value={newPassword}
                 onChange={(e) => setNewPassword(e.target.value)}
               />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">{t('profile.confirmNewPassword')}</Label>
+            </FormRow>
+            <FormRow label={t('profile.confirmNewPassword')} htmlFor="confirmPassword" wide>
               <Input
                 id="confirmPassword"
                 type="password"
@@ -82,9 +80,10 @@ export default function ChooseNewPassword() {
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
               />
-            </div>
+            </FormRow>
+            </FormRowGroup>
 
-            <Button type="submit" className="w-full" disabled={saving}>
+<Button type="submit" size="lg" className="w-full" disabled={saving}>
               {saving ? t('common.loading') : t('auth.newPasswordSubmit')}
             </Button>
 

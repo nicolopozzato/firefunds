@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ArrowRightLeft, House, Menu, Plus, TrendingUp, type LucideIcon } from 'lucide-react'
+import { ArrowRightLeft, House, Menu, Plus, Landmark, type LucideIcon } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import QuickAddDrawer from './QuickAddDrawer'
 import { TAB_ROOT, isFormPage, isTabPage, tabOf, type MobileTab } from './mobile-nav'
@@ -20,19 +20,19 @@ function TabButton({ label, icon: Icon, active, onClick }: TabButtonProps) {
       onClick={onClick}
       aria-current={active ? 'page' : undefined}
       className={cn(
-        'flex flex-col items-center justify-center gap-1 pt-2 text-[11px] font-medium transition-colors',
-        active ? 'text-primary' : 'text-muted-foreground active:text-foreground'
+        'flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-full text-[11px] tracking-tight transition-colors',
+        active ? 'bg-foreground/10 font-semibold text-foreground' : 'font-medium text-muted-foreground active:text-foreground'
       )}
     >
-      <Icon className="h-6 w-6" strokeWidth={active ? 2.25 : 1.75} />
+      <Icon className="h-[22px] w-[22px]" strokeWidth={active ? 2.25 : 1.75} />
       {label}
     </button>
   )
 }
 
 /**
- * Phone navigation: four tabs and, in the middle, the button that adds a
- * transaction. A tab reopens the sub-page last seen in it (e.g. Withdrawals);
+ * Phone navigation: a floating capsule with four tabs and, beside it, the
+ * round button that adds a transaction. A tab reopens the sub-page last seen in it (e.g. Withdrawals);
  * tapping the tab already open goes back to its first page. Form pages hide
  * it: their Save bar sits at the bottom instead.
  */
@@ -66,41 +66,33 @@ export default function BottomNav() {
   const tabs: { tab: MobileTab; label: string; icon: LucideIcon }[] = [
     { tab: 'home', label: t('navigation.home'), icon: House },
     { tab: 'transactions', label: t('navigation.transactions'), icon: ArrowRightLeft },
-    { tab: 'investments', label: t('navigation.investments'), icon: TrendingUp },
+    { tab: 'wealth', label: t('navigation.wealth'), icon: Landmark },
     { tab: 'more', label: t('navigation.more'), icon: Menu },
   ]
-
-  const button = (index: number) => {
-    const { tab, label, icon } = tabs[index]
-    return <TabButton label={label} icon={icon} active={currentTab === tab} onClick={() => openTab(tab)} />
-  }
 
   return (
     <>
       <nav
         aria-label={t('navigation.main')}
         className={cn(
-          'glass-bar glass-bar-bottom fixed inset-x-0 bottom-0 z-40 pb-[env(safe-area-inset-bottom)] md:hidden',
+          'fixed bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] left-[calc(env(safe-area-inset-left)+0.75rem)] right-[calc(env(safe-area-inset-right)+0.75rem)] z-40 flex items-center gap-2 md:hidden',
           // Hidden, not unmounted, so the tabs keep the sub-page they last showed.
           isFormPage(location.pathname) && 'hidden'
         )}
       >
-        <div className="grid h-16 grid-cols-5">
-          {button(0)}
-          {button(1)}
-          <div className="flex items-center justify-center">
-            <button
-              type="button"
-              onClick={() => setQuickAddOpen(true)}
-              aria-label={t('quickAdd.title')}
-              className="flex h-12 w-12 items-center justify-center rounded-2xl bg-primary text-primary-foreground shadow-lg shadow-primary/30 transition-transform active:scale-95"
-            >
-              <Plus className="h-6 w-6" strokeWidth={2.5} />
-            </button>
-          </div>
-          {button(2)}
-          {button(3)}
+        <div className="glass-bar glass-capsule grid h-[60px] flex-1 grid-cols-4 rounded-full p-1">
+          {tabs.map(({ tab, label, icon }) => (
+            <TabButton key={tab} label={label} icon={icon} active={currentTab === tab} onClick={() => openTab(tab)} />
+          ))}
         </div>
+        <button
+          type="button"
+          onClick={() => setQuickAddOpen(true)}
+          aria-label={t('quickAdd.title')}
+          className="flex h-[60px] w-[60px] flex-none items-center justify-center rounded-full bg-primary text-primary-foreground shadow-[0_10px_30px_hsl(0_0%_0%/0.25)] transition-transform active:scale-95"
+        >
+          <Plus className="h-[26px] w-[26px]" strokeWidth={2.4} />
+        </button>
       </nav>
 
       <QuickAddDrawer open={quickAddOpen} onOpenChange={setQuickAddOpen} />

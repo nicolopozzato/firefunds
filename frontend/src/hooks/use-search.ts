@@ -1,3 +1,5 @@
+import type { ListSort } from '@/hooks/use-list-sort'
+import { usePagedQuery } from '@/hooks/use-paged-query'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { format } from 'date-fns'
@@ -35,15 +37,16 @@ function useSearchRange(inPeriod: boolean): [string | undefined, string | undefi
   return [format(timeframe.from, 'yyyy-MM-dd'), format(timeframe.to, 'yyyy-MM-dd')]
 }
 
-export function useSearchResults(q: string, kind: SearchKind, page: number, inPeriod: boolean) {
+export function useSearchResults(q: string, kind: SearchKind, page: number, inPeriod: boolean, accumulate = false, sort: ListSort = 'date_desc') {
   const [from, to] = useSearchRange(inPeriod)
 
-  return useQuery({
+  return usePagedQuery({
     // Under 'transactions', so editing or deleting one from the results refreshes them.
-    queryKey: ['transactions', 'search', q, kind, from, to, page],
-    queryFn: () => transactionsApi.list(kind, from, to, page, undefined, undefined, q),
+    queryKey: ['transactions', 'search', q, kind, from, to, sort],
+    fetchPage: (number) => transactionsApi.list(kind, from, to, number, undefined, undefined, q, sort),
+    page,
+    accumulate,
     enabled: q.trim() !== '',
-    placeholderData: (previousData) => previousData,
   })
 }
 

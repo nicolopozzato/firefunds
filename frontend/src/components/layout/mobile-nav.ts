@@ -3,12 +3,12 @@
  * where the top bar's back arrow leads when there is no history to go back to.
  */
 
-export type MobileTab = 'home' | 'transactions' | 'investments' | 'more'
+export type MobileTab = 'home' | 'transactions' | 'wealth' | 'more'
 
 export const TAB_ROOT: Record<MobileTab, string> = {
   home: '/dashboard',
   transactions: '/transactions',
-  investments: '/investments/overview',
+  wealth: '/wealth',
   more: '/more',
 }
 
@@ -20,6 +20,8 @@ const TAB_PAGES = new Set([
   '/transactions/deposit',
   '/transactions/transfers',
   '/transactions/investments',
+  '/wealth',
+  '/accounts/asset',
   '/investments/overview',
   '/investments/instruments',
   '/more',
@@ -29,7 +31,6 @@ const TAB_PAGES = new Set([
 const MORE_PAGES = [
   '/transactions/recurring',
   '/transactions/import',
-  '/accounts/asset',
   '/accounts/expense',
   '/accounts/revenue',
   '/categories',
@@ -39,10 +40,6 @@ const MORE_PAGES = [
   '/reports/cash-flow',
   '/preferences',
   '/sources',
-  '/admin/users',
-  '/admin/settings',
-  '/admin/backups',
-  '/admin/tasks',
 ]
 
 /** Pages whose figures follow the selected period: only there the top bar shows it. */
@@ -50,6 +47,7 @@ const PERIOD_PAGES = [
   /^\/dashboard$/,
   /^\/transactions(\/(withdrawal|deposit|transfers|investments))?$/,
   /^\/accounts\/(asset|expense|revenue)\/[^/]+$/,
+  /^\/categories$/,
   /^\/(categories|tags)\/[^/]+$/,
   /^\/investments\/overview$/,
   /^\/search$/,
@@ -66,7 +64,7 @@ const MORE_TRANSACTION_PAGES = /^\/transactions\/(recurring|import)(\/|$)/
 export function tabOf(pathname: string): MobileTab {
   if (MORE_TRANSACTION_PAGES.test(pathname)) return 'more'
   if (pathname.startsWith('/transactions') || pathname.startsWith('/search')) return 'transactions'
-  if (pathname.startsWith('/investments')) return 'investments'
+  if (pathname.startsWith('/wealth') || pathname.startsWith('/investments') || pathname.startsWith('/accounts/asset')) return 'wealth'
   if (pathname === '/' || pathname.startsWith('/dashboard')) return 'home'
   return 'more'
 }
@@ -88,6 +86,7 @@ export function isTabPage(pathname: string): boolean {
 /** The page one level up: a form goes back to what it edits, a detail page to its list. */
 export function parentPath(pathname: string): string {
   if (MORE_PAGES.includes(pathname)) return TAB_ROOT.more
+  if (pathname.startsWith('/admin/')) return '/preferences'
   if (pathname.startsWith('/search')) return TAB_ROOT.transactions
   const segments = pathname.split('/').filter(Boolean)
   segments.pop()

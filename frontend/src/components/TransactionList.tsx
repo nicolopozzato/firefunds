@@ -4,6 +4,11 @@ import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { MoreHorizontal, Pencil, Trash2, Copy } from 'lucide-react'
 import Pagination from '@/components/Pagination'
+import LoadMore from '@/components/LoadMore'
+import SwipeRow from '@/components/SwipeRow'
+import SortableHead from '@/components/SortableHead'
+import SortMenu from '@/components/SortMenu'
+import { sortsByDay, useListSort } from '@/hooks/use-list-sort'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
@@ -30,18 +35,25 @@ import { handleApiError } from '@/lib/error-handler'
 import AccountName from '@/components/AccountName'
 import ClassificationLink from '@/components/ClassificationLink'
 import { containsTerm, matchExcerpt } from '@/lib/search'
-import { amountColorClass, clonePath, detailPath, editPath, isInvestmentRow, signedAmount } from '@/lib/transaction-display'
-import TransactionKindIcon from '@/components/TransactionKindIcon'
-import { cn, currencySymbolFor, formatMoney } from '@/lib/utils'
+import { amountColorClass, clonePath, dayTotal, detailPath, editPath, isInvestmentRow, signedAmount, moneyKindOf } from '@/lib/transaction-display'
+import KindChip from '@/components/KindChip'
+import { cn, currencySymbolFor, formatMoney, formatShortDate } from '@/lib/utils'
 import { useIsMobile } from '@/hooks/use-media-query'
 import { groupByDay, useDayLabel } from '@/hooks/use-day-groups'
-import { MobileListCard, MobileListIcon, MobileListRow, MobileListSection, MobileListSkeleton } from '@/components/MobileList'
+import { MobileListCard, MobileListRow, MobileListSection, MobileListSkeleton } from '@/components/MobileList'
 import type { Transaction } from '@/types/transaction'
 import type { PaginatedResponse } from '@/types/pagination'
 import EmptyValue from '@/components/EmptyValue'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import TransactionBulkBar from '@/components/TransactionBulkBar'
 import { Checkbox } from '@/components/ui/checkbox'
+import ListWithDetail from '@/components/DetailPanel'
+import { isOpenRow, useDetailPanel, type DetailKind } from '@/hooks/use-detail-panel'
+
+/** Which detail a row opens beside the list: a money transaction's or a trade's. */
+function rowKind(transaction: Transaction): DetailKind {
+  return isInvestmentRow(transaction) ? 'trade' : 'cash'
+}
 
 /**
  * Under a search result's description, what matched but isn't in a column:
@@ -75,13 +87,25 @@ function HiddenMatches({ transaction, terms }: { transaction: Transaction; terms
  * apps do. Each row says what and where, and opens the detail page, where
  * edit, clone and delete are.
  */
-function TransactionDayList({ data, isLoading, onPageChange, empty, highlight }: TransactionListProps) {
+function TransactionDayList({ data, isLoading, onPageChange, empty, highlight, sortable }: TransactionListProps) {
   const navigate = useNavigate()
+  const [sort, setSort] = useListSort()
+  const byDay = !sortable || sortsByDay(sort)
+  const { t } = useTranslation()
+  const deleteTransaction = useDeleteTransaction()
+  const deleteInvestmentTransaction = useDeleteInvestmentTransaction()
+  // Deleted from a swipe at once: the toast offers to undo it, as on the detail page.
+  const remove = (transaction: Transaction) =>
+    (isInvestmentRow(transaction) ? deleteInvestmentTransaction : deleteTransaction).mutate(transaction.id, {
+      onError: (error) => toast.error(handleApiError(error)),
+    })
   const dayLabel = useDayLabel()
   const transactions = data?.items
   // Holding a money row down starts a selection (TransactionBulkBar); then a tap adds or removes a row.
   const [selected, setSelected] = useState<Set<string> | null>(null)
-  useEffect(() => setSelected(null), [data])
+  // A new list (another period, filter, search) drops the selection; more rows arriving keep it.
+  const firstId = transactions?.[0]?.id
+  useEffect(() => setSelected(null), [firstId, data?.total])
   const toggle = (id: string) =>
     setSelected((current) => {
       const next = new Set(current)
@@ -90,29 +114,40 @@ function TransactionDayList({ data, isLoading, onPageChange, empty, highlight }:
       return next.size > 0 ? next : null
     })
 
+  const sortMenu = sortable && <SortMenu sort={sort} onSort={setSort} />
+
   if (isLoading) return <MobileListSkeleton />
 
   if (!transactions || transactions.length === 0) {
     return <MobileListCard>{empty}</MobileListCard>
   }
 
+  // By day: a section per day with its total. By amount: one list, each row with its day.
+  const groups = byDay
+    ? groupByDay(transactions, (transaction) => transaction.occurredAt).map((group) => ({ key: group.day, title: dayLabel(group.date) as ReactNode, total: dayTotal(group.items) as ReactNode, items: group.items }))
+    : [{ key: 'all', title: null as ReactNode, total: undefined, items: transactions }]
+
   return (
     <div className="space-y-4">
-      {groupByDay(transactions, (transaction) => transaction.occurredAt).map((group) => (
-        <MobileListSection key={group.day} title={dayLabel(group.date)}>
+      {sortMenu}
+      {groups.map((group) => (
+        <MobileListSection key={group.key} title={group.title} total={group.total}>
           {group.items.map((transaction) => {
             const selectable = !isInvestmentRow(transaction)
             return (
-              <MobileListRow
+              <SwipeRow
                 key={transaction.id}
+                disabled={selected !== null}
+                actions={[
+                  { label: t('common.edit'), icon: <Pencil />, onAction: () => navigate(editPath(transaction)) },
+                  { label: t('common.delete'), icon: <Trash2 />, destructive: true, onAction: () => remove(transaction) },
+                ]}
+              >
+              <MobileListRow
                 onClick={() => (selected ? selectable && toggle(transaction.id) : navigate(detailPath(transaction)))}
                 onLongPress={selectable && !selected ? () => toggle(transaction.id) : undefined}
                 selected={selected && selectable ? selected.has(transaction.id) : undefined}
-                leading={
-                  <MobileListIcon>
-                    <TransactionKindIcon transaction={transaction} />
-                  </MobileListIcon>
-                }
+                leading={<KindChip kind={moneyKindOf(transaction)} />}
                 title={transaction.description ? <Highlight text={transaction.description} terms={highlight} /> : <EmptyValue />}
                 subtitle={
                   <>
@@ -123,17 +158,15 @@ function TransactionDayList({ data, isLoading, onPageChange, empty, highlight }:
                 extra={highlight && highlight.length > 0 && <HiddenMatches transaction={transaction} terms={highlight} />}
                 value={formatMoney(signedAmount(transaction), currencySymbolFor(transaction.currency))}
                 valueClassName={amountColorClass(transaction)}
+                valueDetail={byDay ? undefined : formatShortDate(transaction.occurredAt)}
               />
+              </SwipeRow>
             )
           })}
         </MobileListSection>
       ))}
 
-      {data && data.total > data.pageSize && (
-        <MobileListCard className="[&>div]:border-t-0">
-          <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={onPageChange} />
-        </MobileListCard>
-      )}
+      <LoadMore data={data} onPageChange={onPageChange} />
 
       {selected && (
         <>
@@ -154,6 +187,8 @@ interface TransactionListProps {
   empty: ReactNode
   /** Search terms: marked in the row, with what matched in the notes or tags shown under the description. */
   highlight?: string[]
+  /** The list can be ordered by day or amount (`?sort=`, read by the page's query too). */
+  sortable?: boolean
 }
 
 /**
@@ -165,13 +200,15 @@ export default function TransactionList(props: TransactionListProps) {
   return isMobile ? <TransactionDayList {...props} /> : <TransactionTable {...props} />
 }
 
-function TransactionTable({ data, isLoading, onPageChange, empty, highlight }: TransactionListProps) {
+function TransactionTable({ data, isLoading, onPageChange, empty, highlight, sortable }: TransactionListProps) {
   const { t } = useTranslation()
+  const [sort, setSort] = useListSort()
   const navigate = useNavigate()
   const transactions = data?.items
   const deleteTransaction = useDeleteTransaction()
   const deleteInvestmentTransaction = useDeleteInvestmentTransaction()
   const [transactionToDelete, setTransactionToDelete] = useState<Transaction | null>(null)
+  const panel = useDetailPanel()
 
   const handleConfirmDelete = async () => {
     if (!transactionToDelete) return
@@ -204,7 +241,7 @@ function TransactionTable({ data, isLoading, onPageChange, empty, highlight }: T
   const header = (
     <TableHeader>
       <TableRow>
-        <TableHead className="w-[34px] pl-4 pr-0.5">
+        <TableHead className="w-[52px] pl-4 pr-0.5">
           {anySelected && (
             <Checkbox
               aria-label={t('bulk.selectAll')}
@@ -214,8 +251,17 @@ function TransactionTable({ data, isLoading, onPageChange, empty, highlight }: T
           )}
         </TableHead>
         <TableHead className="w-[26%]">{t('transactionsCommon.description')}</TableHead>
-        <TableHead className="w-28 text-right">{t('transactionsCommon.amount')}</TableHead>
-        <TableHead className="w-[6.75rem]">{t('transactionsCommon.date')}</TableHead>
+        {sortable ? (
+          <>
+            <SortableHead column="amount" label={t('transactionsCommon.amount')} sort={sort} onSort={setSort} className="w-28 text-right" />
+            <SortableHead column="date" label={t('transactionsCommon.date')} sort={sort} onSort={setSort} className="w-[6.75rem]" />
+          </>
+        ) : (
+          <>
+            <TableHead className="w-28 text-right">{t('transactionsCommon.amount')}</TableHead>
+            <TableHead className="w-[6.75rem]">{t('transactionsCommon.date')}</TableHead>
+          </>
+        )}
         <TableHead>{t('transactionsCommon.source')}</TableHead>
         <TableHead>{t('transactionsCommon.destination')}</TableHead>
         <TableHead className="hidden xl:table-cell">{t('transactionsCommon.category')}</TableHead>
@@ -226,6 +272,7 @@ function TransactionTable({ data, isLoading, onPageChange, empty, highlight }: T
 
   return (
     <>
+      <ListWithDetail items={(transactions ?? []).map((transaction) => ({ kind: rowKind(transaction), id: transaction.id }))}>
       <Card className="overflow-hidden">
         <CardContent className="p-0 sm:p-0">
           {isLoading ? (
@@ -256,17 +303,18 @@ function TransactionTable({ data, isLoading, onPageChange, empty, highlight }: T
                   <TableRow
                     key={transaction.id}
                     className="cursor-pointer"
-                    data-state={selected.has(transaction.id) ? 'selected' : undefined}
-                    onClick={() => navigate(detailPath(transaction))}
+                    data-detail-id={`${rowKind(transaction)}:${transaction.id}`}
+                    data-state={selected.has(transaction.id) || isOpenRow(panel.current, rowKind(transaction), transaction.id) ? 'selected' : undefined}
+                    onClick={() => panel.openRow({ kind: rowKind(transaction), id: transaction.id }, detailPath(transaction))}
                   >
                     <TableCell className="pl-4 pr-0.5">
                       {isInvestmentRow(transaction) ? (
-                        <TransactionKindIcon transaction={transaction} />
+                        <KindChip kind={moneyKindOf(transaction)} size="sm" />
                       ) : (
                         // The kind's icon, turning into a checkbox under the pointer or while rows are selected.
-                        <span className="relative flex h-5 w-5 items-center justify-center">
+                        <span className="relative flex h-8 w-8 items-center justify-center">
                           <span className={cn('transition-opacity duration-150', anySelected ? 'opacity-0' : 'group-hover:opacity-0')}>
-                            <TransactionKindIcon transaction={transaction} />
+                            <KindChip kind={moneyKindOf(transaction)} size="sm" />
                           </span>
                           <Checkbox
                             aria-label={t('bulk.select')}
@@ -348,6 +396,7 @@ function TransactionTable({ data, isLoading, onPageChange, empty, highlight }: T
           />
         )}
       </Card>
+      </ListWithDetail>
 
       <ConfirmDialog
         open={!!transactionToDelete}

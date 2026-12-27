@@ -71,6 +71,7 @@ final readonly class InvestmentInstrumentService
         $instrument->setTicker($request->ticker);
         $instrument->setYahooTicker($request->yahooTicker);
         $instrument->setIsin($request->isin);
+        $instrument->setAssetClass($request->getAssetClass());
         // Empty: the user's own rate applies.
         $instrument->setCapitalGainsTaxRate($request->capitalGainsTaxRate !== null && $request->capitalGainsTaxRate !== '' ? $request->capitalGainsTaxRate : null);
     }

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { MoreHorizontal, Pencil, Trash2, Plus, GripVertical, Wallet, LineChart, ShoppingCart, Banknote } from 'lucide-react'
+import { MoreHorizontal, Pencil, Trash2, GripVertical, Wallet, LineChart, ShoppingCart, Banknote, PiggyBank } from 'lucide-react'
 import {
   DndContext,
   KeyboardSensor,
@@ -16,6 +16,7 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers'
 import { CSS } from '@dnd-kit/utilities'
 import PageHeader from '@/components/PageHeader'
+import { WealthSectionTabs } from '@/components/layout/SectionTabs'
 import FilterBar from '@/components/FilterBar'
 import PillGroup from '@/components/ui/pill-group'
 import { Button } from '@/components/ui/button'
@@ -40,15 +41,14 @@ import Pagination from '@/components/Pagination'
 import TableSkeleton from '@/components/TableSkeleton'
 import { useAccounts, useHasAnyAccount, useMoveAccount } from '@/hooks/use-accounts'
 import DeleteAccountDialog from '@/components/DeleteAccountDialog'
-import { cn, formatDateTime, formatIban, formatMoney, moneyColorClass, totalAccountValue } from '@/lib/utils'
+import { cn, formatDateTime, formatIban, formatMoney, totalAccountValue } from '@/lib/utils'
 import type { Account, AccountStatusFilter, AccountType, AssetAccountKind, MoveAccountTarget } from '@/types/account'
 import { format } from 'date-fns'
 import EmptyValue from '@/components/EmptyValue'
 import AfterTaxTooltip from '@/components/AfterTaxTooltip'
 import { handleApiError } from '@/lib/error-handler'
-import { MobileListCard, MobileListIcon, MobileListRow, MobileListSkeleton } from '@/components/MobileList'
+import { MobileListCard, MobileListRow, MobileListSection, MobileListSkeleton } from '@/components/MobileList'
 import { useIsMobile } from '@/hooks/use-media-query'
-import { useTimeframe } from '@/contexts/TimeframeContext'
 import { useKeepPageInRange, useListPage } from '@/hooks/use-list-page'
 import EmptyState from '@/components/EmptyState'
 import LoadFailed from '@/components/LoadFailed'
@@ -56,25 +56,24 @@ import LoadFailed from '@/components/LoadFailed'
 type KindFilter = AssetAccountKind | 'all'
 
 const STATUS_FILTERS: AccountStatusFilter[] = ['all', 'active', 'inactive']
-const KIND_FILTERS: KindFilter[] = ['all', 'checking', 'investment']
+const KIND_FILTERS: KindFilter[] = ['all', 'checking', 'deposit', 'investment']
+/** Phones: the asset accounts grouped by kind, in this order. */
+const ASSET_GROUPS: AssetAccountKind[] = ['checking', 'deposit', 'investment']
 /** Inactive (closed) accounts are hidden unless asked for. */
 const DEFAULT_STATUS: AccountStatusFilter = 'active'
 
 /** Phones: an account as a list row; edit and delete are on its page, the order is changed on a larger screen. */
 function AccountListRow({ account, onClick }: { account: Account; onClick: () => void }) {
   const { t } = useTranslation()
-  const icon =
-    account.type === 'expense' ? (
-      <MobileListIcon className="text-negative"><ShoppingCart /></MobileListIcon>
-    ) : account.type === 'revenue' ? (
-      <MobileListIcon className="text-positive"><Banknote /></MobileListIcon>
-    ) : account.assetKind === 'investment' ? (
-      <MobileListIcon className="text-invest"><LineChart /></MobileListIcon>
-    ) : (
-      <MobileListIcon className="text-info"><Wallet /></MobileListIcon>
-    )
+  const Icon =
+    account.type === 'expense' ? ShoppingCart : account.type === 'revenue' ? Banknote : account.assetKind === 'investment' ? LineChart : account.assetKind === 'deposit' ? PiggyBank : Wallet
+  const icon = (
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-muted text-muted-foreground">
+      <Icon className="h-5 w-5" />
+    </span>
+  )
+  // The kind is the group's title on phones; only what the group doesn't say is left.
   const subtitle = [
-    account.type === 'asset' && account.assetKind ? t(`accountsCommon.assetKind_${account.assetKind}`) : null,
     !account.isActive ? t('accountsCommon.inactive') : null,
     account.lastActivityAt ? formatDateTime(account.lastActivityAt) : null,
   ]
@@ -88,7 +87,7 @@ function AccountListRow({ account, onClick }: { account: Account; onClick: () =>
       title={account.name}
       subtitle={subtitle || undefined}
       value={formatMoney(totalAccountValue(account), account.currencySymbol)}
-      valueClassName={moneyColorClass(totalAccountValue(account))}
+      valueClassName={Number(totalAccountValue(account)) < 0 ? 'text-negative' : undefined}
     />
   )
 }
@@ -111,7 +110,7 @@ function AccountCells({ account, isAsset, onEdit, onDelete }: AccountCellsProps)
   return (
     <>
       <TableCell className={cn('font-medium', isAsset && 'pl-1')}>{account.name}</TableCell>
-      <TableCell className={cn('text-right tabular-nums', moneyColorClass(totalAccountValue(account)))}>
+      <TableCell className={cn('text-right font-medium tabular-nums', Number(totalAccountValue(account)) < 0 && 'text-negative')}>
         <AfterTaxTooltip
           variant="value"
           amount={totalAccountValue(account)}
@@ -216,9 +215,8 @@ export default function AccountsTable({
   const status = pick(searchParams.get('status'), STATUS_FILTERS, DEFAULT_STATUS)
   const kind: KindFilter = isAsset ? pick(searchParams.get('kind'), KIND_FILTERS, 'all') : 'all'
   const isFiltered = status !== 'all' || kind !== 'all'
-  // Balances at the end of the selected period, like the dashboard's boxes.
-  const { timeframe } = useTimeframe()
-  const balanceDay = format(timeframe.to, 'yyyy-MM-dd')
+  // A list of accounts shows where they stand today: it doesn't follow the period.
+  const balanceDay = format(new Date(), 'yyyy-MM-dd')
   const { page, setPage } = useListPage([status, kind])
   const { data, isLoading, isPlaceholderData, error, refetch } = useAccounts(
     type,
@@ -282,14 +280,8 @@ export default function AccountsTable({
       <PageHeader
         title={title}
         description={description}
-        actions={
-          // Phones add from the bottom bar's "+".
-          <Button onClick={() => navigate(`${basePath}/new`)} className="hidden md:inline-flex">
-            <Plus className="mr-2 h-4 w-4" />
-            {t('accountsCommon.add')}
-          </Button>
-        }
       />
+      {isAsset && <WealthSectionTabs />}
 
       <FilterBar
         end={
@@ -304,7 +296,7 @@ export default function AccountsTable({
           />
         }
       >
-        {isAsset && (
+        {isAsset && !isMobile && (
           <PillGroup
             label={t('accountsCommon.assetKind')}
             options={KIND_FILTERS.map((value) => ({
@@ -329,14 +321,25 @@ export default function AccountsTable({
             </p>
           </MobileListCard>
         ) : (
-          <MobileListCard>
-            {accounts.map((account) => (
-              <AccountListRow key={account.id} account={account} onClick={() => navigate(`${basePath}/${account.id}`)} />
-            ))}
+          <div className="space-y-4">
+            {(isAsset ? ASSET_GROUPS : [null]).map((group) => {
+              const rows = group === null ? accounts : accounts.filter((account) => (account.assetKind ?? 'checking') === group)
+              if (rows.length === 0) return null
+              const list = rows.map((account) => <AccountListRow key={account.id} account={account} onClick={() => navigate(`${basePath}/${account.id}`)} />)
+              return group === null ? (
+                <MobileListCard key="all">{list}</MobileListCard>
+              ) : (
+                <MobileListSection key={group} title={t(`accountsCommon.kindFilter_${group}`)}>
+                  {list}
+                </MobileListSection>
+              )
+            })}
             {data && data.total > data.pageSize && (
-              <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={setPage} />
+              <MobileListCard>
+                <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={setPage} />
+              </MobileListCard>
             )}
-          </MobileListCard>
+          </div>
         )
       ) : (
         <Card className="overflow-hidden">

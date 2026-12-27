@@ -48,7 +48,7 @@ export interface IncomeExpenseComparison {
 export interface ReportAccount {
   id: string
   name: string
-  assetKind: 'checking' | 'investment' | null
+  assetKind: 'checking' | 'investment' | 'deposit' | null
   isActive: boolean
   start: string
   end: string

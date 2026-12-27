@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import SettingsSection from '@/components/SettingsSection'
 import { toast } from 'sonner'
 import AdminTabs from '@/components/layout/AdminTabs'
 import PageHeader from '@/components/PageHeader'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import SettingRow from '@/components/SettingRow'
 import { Switch } from '@/components/ui/switch'
 import { useServerSettings, useUpdateServerSettings } from '@/hooks/use-admin'
@@ -52,12 +52,7 @@ export default function AdminSettings() {
       <PageHeader title={t('admin.settings.title')} />
       <AdminTabs />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('admin.settings.registration')}</CardTitle>
-          <CardDescription>{t('admin.settings.registrationDescription')}</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <SettingsSection title={t('admin.settings.registration')} description={t('admin.settings.registrationDescription')}>
           {isLoading ? (
             <Skeleton className="h-24 w-full" />
           ) : (
@@ -65,17 +60,11 @@ export default function AdminSettings() {
               <Switch id="registrationEnabled" checked={registrationEnabled} disabled={updateSettings.isPending} onCheckedChange={handleToggle} />
             </SettingRow>
           )}
-        </CardContent>
-      </Card>
+        </SettingsSection>
 
       <p className="text-xs text-muted-foreground">{t('admin.settings.registrationHint')}</p>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('admin.settings.updates')}</CardTitle>
-          <CardDescription>{t('admin.settings.updatesDescription')}</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <SettingsSection title={t('admin.settings.updates')} description={t('admin.settings.updatesDescription')}>
           {isLoading ? (
             <Skeleton className="h-24 w-full" />
           ) : (
@@ -83,8 +72,7 @@ export default function AdminSettings() {
               <Switch id="updateCheckEnabled" checked={updateCheckEnabled} disabled={updateSettings.isPending} onCheckedChange={handleUpdateCheckToggle} />
             </SettingRow>
           )}
-        </CardContent>
-      </Card>
+        </SettingsSection>
     </div>
   )
 }

@@ -19,7 +19,7 @@ const TONES = {
   invest: 'bg-invest/10 text-invest',
 } as const
 
-/** The icon in a tinted circle, the amount, and under it what it is and when, as plain text. */
+/** The icon on its tint (as `KindChip`), the amount large, and under it what it is and when. */
 export function DetailHeadline({
   icon,
   tone,
@@ -32,66 +32,58 @@ export function DetailHeadline({
   subtitle: ReactNode
 }) {
   return (
-    <div className="flex items-center gap-4">
-      <div className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-full [&>svg]:h-6 [&>svg]:w-6', TONES[tone])}>
-        {icon}
-      </div>
+    <section className="flex flex-col gap-3 px-1">
+      <div className={cn('flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl [&>svg]:h-6 [&>svg]:w-6', TONES[tone])}>{icon}</div>
       <div className="min-w-0">
         <div className="flex flex-wrap items-baseline gap-x-2">{amount}</div>
-        <div className="mt-0.5 text-sm text-muted-foreground">{subtitle}</div>
+        <div className="mt-1 text-[0.9375rem] text-muted-foreground">{subtitle}</div>
       </div>
-    </div>
+    </section>
   )
 }
 
-/** Where the money went, two short lines: "From  account", "To  other account". */
+/** Where the money went: two rows, "From" and "To". */
 export function DetailFlow({ from, to }: { from: ReactNode; to: ReactNode }) {
   const { t } = useTranslation()
 
   return (
-    <dl className="grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-2 text-sm">
-      <dt className="text-muted-foreground">{t('transactionsCommon.flowFrom')}</dt>
-      <dd className="min-w-0">{from}</dd>
-      <dt className="text-muted-foreground">{t('transactionsCommon.flowTo')}</dt>
-      <dd className="min-w-0">{to}</dd>
+    <dl className="list-group divide-y divide-border/70">
+      <DetailRow label={t('transactionsCommon.flowFrom')}>{from}</DetailRow>
+      <DetailRow label={t('transactionsCommon.flowTo')}>{to}</DetailRow>
     </dl>
   )
 }
 
-/**
- * The other fields: label and value in rows on phones, a grid on larger
- * screens; on desktop a column of their own, right of the headline and the flow.
- */
+/** The other fields, one row each. */
 export function DetailFields({ children }: { children: ReactNode }) {
-  return (
-    <dl className="grid content-start gap-x-6 gap-y-4 max-sm:gap-0 max-sm:divide-y sm:grid-cols-2 lg:border-l lg:pl-6">
-      {children}
-    </dl>
-  )
+  return <dl className="list-group divide-y divide-border/70 self-start">{children}</dl>
 }
 
-/** Desktop: headline and flow on the left, the fields on the right; one under the other below that. */
+/** Wide screens: the amount and where it went on the left, the fields on the right; one under the other below that. */
 export function DetailLayout({ summary, fields }: { summary: ReactNode; fields: ReactNode }) {
   return (
-    <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.2fr)]">
-      <div className="space-y-6">{summary}</div>
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
+      <div className="min-w-0 space-y-5">{summary}</div>
       {fields}
     </div>
   )
 }
 
-/** `wide`: the whole row (e.g. notes). */
+function DetailRow({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
+  return (
+    <div className={cn('flex min-h-12 gap-4 px-4 py-3', wide ? 'flex-col gap-1' : 'items-center justify-between')}>
+      <dt className="shrink-0 text-[0.9375rem] text-muted-foreground">{label}</dt>
+      <dd className={cn('min-w-0 text-[0.9375rem]', !wide && 'flex justify-end text-right')}>{children}</dd>
+    </div>
+  )
+}
+
+/** `wide`: the label above and the value under it (e.g. notes). */
 export function DetailField({ label, wide, children }: { label: string; wide?: boolean; children: ReactNode }) {
   return (
-    <div
-      className={cn(
-        'min-w-0 space-y-1 max-sm:flex max-sm:items-baseline max-sm:justify-between max-sm:gap-4 max-sm:space-y-0 max-sm:py-3',
-        wide && 'max-sm:block max-sm:space-y-1 sm:col-span-2'
-      )}
-    >
-      <dt className="shrink-0 text-sm text-muted-foreground">{label}</dt>
-      <dd className={cn('min-w-0 text-sm', !wide && 'max-sm:text-right')}>{children}</dd>
-    </div>
+    <DetailRow label={label} wide={wide}>
+      {children}
+    </DetailRow>
   )
 }
 

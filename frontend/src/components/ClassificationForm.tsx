@@ -2,12 +2,10 @@ import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import PageHeader from '@/components/PageHeader'
-import { Card, CardContent } from '@/components/ui/card'
+import FormRow, { FormRowGroup } from '@/components/FormRow'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Label } from '@/components/ui/label'
 import { useCreateClassification, useUpdateClassification } from '@/hooks/use-classification'
 import { useFormFill } from '@/hooks/use-form-fill'
 import { handleApiError } from '@/lib/error-handler'
@@ -19,7 +17,6 @@ interface ClassificationFormProps {
   resource: ClassificationResource
   basePath: string
   title: string
-  description: string
   item?: Classification
 }
 
@@ -27,7 +24,6 @@ export default function ClassificationForm({
   resource,
   basePath,
   title,
-  description,
   item,
 }: ClassificationFormProps) {
   const { t } = useTranslation()
@@ -66,42 +62,28 @@ export default function ClassificationForm({
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <PageHeader title={title} description={description} />
+    <div className="mx-auto max-w-xl space-y-5">
+      <h1 className="page-title">{title}</h1>
 
-      <Card>
-        <CardContent className="pt-4 sm:pt-5">
-          <form onSubmit={handleSubmit} className="space-y-6">
-            <div className="space-y-2">
-              <Label htmlFor="name">{t('classificationCommon.name')}</Label>
-              <Input
-                id="name"
-                required
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <FormRowGroup>
+          <FormRow label={t('classificationCommon.name')} htmlFor="name">
+            <Input id="name" required value={name} onChange={(e) => setName(e.target.value)} />
+          </FormRow>
+          <FormRow wide>
+            <Textarea id="notes" rows={3} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('classificationCommon.notes')} />
+          </FormRow>
+        </FormRowGroup>
 
-            <div className="space-y-2">
-              <Label htmlFor="notes">{t('classificationCommon.notes')}</Label>
-              <Textarea
-                id="notes"
-                value={notes}
-                onChange={(e) => setNotes(e.target.value)}
-              />
-            </div>
-
-            <FormActions>
-              <Button type="button" variant="outline" onClick={() => navigate(basePath)}>
-                {t('common.cancel')}
-              </Button>
-              <Button type="submit" disabled={isSaving}>
-                {t('common.save')}
-              </Button>
-            </FormActions>
-          </form>
-        </CardContent>
-      </Card>
+        <FormActions>
+          <Button type="button" variant="outline" onClick={() => navigate(basePath)}>
+            {t('common.cancel')}
+          </Button>
+          <Button type="submit" disabled={isSaving}>
+            {t('common.save')}
+          </Button>
+        </FormActions>
+      </form>
     </div>
   )
 }

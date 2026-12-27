@@ -1,12 +1,12 @@
+import NumberInput from '@/components/NumberInput'
 import { useMemo, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { Check, Link2, Scissors, Trash2, X } from 'lucide-react'
-import PageHeader from '@/components/PageHeader'
-import FormSection from '@/components/FormSection'
+import KindChip from '@/components/KindChip'
+import FormRow, { FormRowGroup } from '@/components/FormRow'
 import FormActions from '@/components/FormActions'
-import Field from '@/components/Field'
 import Combobox from '@/components/Combobox'
 import DescriptionField from '@/components/DescriptionField'
 import LoadFailed from '@/components/LoadFailed'
@@ -101,9 +101,9 @@ export default function DraftPage() {
   if (!draft && error) return <LoadFailed error={error} onRetry={() => void refetch()} />
   if (isLoading || !draft || parts.length === 0) {
     return (
-      <div className="max-w-3xl space-y-6">
-        <PageHeader title={t('drafts.reviewTitle')} />
-        <Skeleton className="h-40 w-full rounded-xl" />
+      <div className="mx-auto max-w-xl space-y-5">
+        <h1 className="page-title">{t('drafts.reviewTitle')}</h1>
+        <Skeleton className="h-40 w-full rounded-[20px]" />
       </div>
     )
   }
@@ -113,24 +113,30 @@ export default function DraftPage() {
   const update = (key: number, patch: Partial<Part>) => setParts((current) => current.map((part) => (part.key === key ? { ...part, ...patch } : part)))
   const closed = draft.status !== 'pending'
   const arrivedSection = (
-    <FormSection title={t('drafts.arrived')} aside={<span className={cn('figure-md', draft.direction === 'out' ? 'text-negative' : draft.direction === 'in' ? 'text-positive' : '')}>{formatMoney(draft.direction === 'out' ? -Number(draft.amount) : Number(draft.amount), symbol)}</span>}>
-      <div className="space-y-2 text-sm">
-        <div className="text-muted-foreground">
-          {formatShortDate(draft.occurredAt.slice(0, 10))} · {formatTime24h(draft.occurredAt)} · {draft.sourceName ?? t(`drafts.source_${draft.source}`, { defaultValue: draft.source })}
+    <section className="list-group space-y-3 p-4">
+      <div className="flex items-center gap-3">
+        <KindChip kind={draft.direction === 'in' ? 'in' : draft.direction === 'out' ? 'out' : 'transfer'} />
+        <div className="min-w-0 flex-1">
+          <p className={cn('figure-lg', draft.direction === 'in' && 'text-positive')}>
+            {formatMoney(draft.direction === 'out' ? -Number(draft.amount) : Number(draft.amount), symbol)}
+          </p>
+          <p className="truncate text-sm text-muted-foreground">
+            {formatShortDate(draft.occurredAt.slice(0, 10))} · {formatTime24h(draft.occurredAt)} · {draft.sourceName ?? t(`drafts.source_${draft.source}`, { defaultValue: draft.source })}
+          </p>
         </div>
-        {draft.rawText && <p className="whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2 font-mono text-xs">{draft.rawText}</p>}
-        {draft.notes && closed && <p className="whitespace-pre-wrap">{draft.notes}</p>}
       </div>
-    </FormSection>
+      {draft.rawText && <p className="whitespace-pre-wrap rounded-xl bg-muted px-3 py-2.5 text-sm">{draft.rawText}</p>}
+      {draft.notes && closed && <p className="whitespace-pre-wrap text-sm">{draft.notes}</p>}
+    </section>
   )
 
   // Dealt with: what arrived and what became of it, nothing left to change.
   if (closed) {
     return (
-      <div className="max-w-3xl space-y-6">
-        <PageHeader title={t('drafts.reviewTitle')} />
+      <div className="mx-auto max-w-xl space-y-5">
+        <h1 className="page-title">{t('drafts.reviewTitle')}</h1>
         {arrivedSection}
-        <div className="flex flex-wrap items-center gap-3 rounded-xl border bg-muted/40 px-4 py-3">
+        <div className="list-group flex flex-wrap items-center gap-3 px-4 py-3">
           <p className="min-w-0 flex-1 text-sm">{t(`drafts.closed_${draft.status}`)}</p>
           {draft.transactionIds.map((transactionId, index) => (
             <Button key={transactionId} variant="outline" onClick={() => navigate(`/transactions/${transactionId}`)}>
@@ -185,8 +191,8 @@ export default function DraftPage() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
-      <PageHeader title={t('drafts.reviewTitle')} description={t('drafts.reviewDescription')} />
+    <div className="mx-auto max-w-xl space-y-5">
+      <h1 className="page-title">{t('drafts.reviewTitle')}</h1>
 
       {arrivedSection}
 
@@ -199,41 +205,40 @@ export default function DraftPage() {
       )}
 
       {draft.suggestion?.pairedDraftId && parts[0].kind === 'transfer' && (
-        <p className="rounded-xl border border-info/40 bg-info/5 px-4 py-3 text-sm">{t('drafts.pairedTransfer', { account: draft.suggestion.account?.name })}</p>
+        <p className="list-group px-4 py-3 text-[0.9375rem]">{t('drafts.pairedTransfer', { account: draft.suggestion.account?.name })}</p>
       )}
 
-      <FormSection
-        title={t(parts.length > 1 ? 'drafts.partsTitle' : 'drafts.partTitle')}
-        aside={
-          <span className="text-sm font-normal text-muted-foreground tabular-nums">
-            {t('drafts.assigned', { assigned: formatMoney(assigned, symbol), total: formatMoney(draft.amount, symbol) })}
-          </span>
-        }
-        contentClassName="space-y-6"
-      >
-        <div className="sm:max-w-[15rem]">
-          <Field label={t('transactionForm.occurredAt')} htmlFor="occurredAt">
-            <Input id="occurredAt" type="datetime-local" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} />
-          </Field>
-        </div>
-        {parts.map((part, index) => (
-          <PartEditor
-            key={part.key}
-            part={part}
-            index={parts.length > 1 ? index + 1 : null}
-            accounts={byType}
-            categories={(categories?.items ?? []).map((category) => ({ value: category.id, label: category.name }))}
-            symbol={symbol}
-            similar={index === 0 ? (draft.suggestion?.similar ?? []) : []}
-            onChange={(patch) => update(part.key, patch)}
-            onRemove={parts.length > 1 ? () => setParts((current) => current.filter((p) => p.key !== part.key)) : undefined}
-          />
-        ))}
-        <button type="button" onClick={split} className="flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary/80">
+      <FormRowGroup>
+        <FormRow label={t('transactionForm.occurredAt')} htmlFor="occurredAt">
+          <Input id="occurredAt" type="datetime-local" value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} />
+        </FormRow>
+      </FormRowGroup>
+
+      {parts.map((part, index) => (
+        <PartEditor
+          key={part.key}
+          part={part}
+          index={parts.length > 1 ? index + 1 : null}
+          accounts={byType}
+          categories={(categories?.items ?? []).map((category) => ({ value: category.id, label: category.name }))}
+          symbol={symbol}
+          similar={index === 0 ? (draft.suggestion?.similar ?? []) : []}
+          onChange={(patch) => update(part.key, patch)}
+          onRemove={parts.length > 1 ? () => setParts((current) => current.filter((p) => p.key !== part.key)) : undefined}
+        />
+      ))}
+
+      <div className="space-y-2">
+        <button type="button" onClick={split} className="list-group flex min-h-12 w-full items-center gap-2 px-4 text-left text-[0.9375rem] font-medium">
           <Scissors className="h-4 w-4" />
           {t('drafts.split')}
         </button>
-      </FormSection>
+        {parts.length > 1 && (
+          <p className="px-4 text-sm text-muted-foreground tabular-nums">
+            {t('drafts.assigned', { assigned: formatMoney(assigned, symbol), total: formatMoney(draft.amount, symbol) })}
+          </p>
+        )}
+      </div>
 
       <FormActions>
         <Button type="button" variant="outline" className="text-destructive hover:text-destructive" disabled={discard.isPending} onClick={() => void run(() => discard.mutateAsync(draft.id), t('drafts.discarded'))}>
@@ -256,9 +261,9 @@ export default function DraftPage() {
 function DuplicateCard({ transaction, busy, onLink }: { transaction: Transaction; busy: boolean; onLink: () => void }) {
   const { t } = useTranslation()
   return (
-    <div className="flex flex-wrap items-center gap-3 rounded-xl border border-warning/40 bg-warning/5 px-4 py-3">
+    <div className="list-group flex flex-wrap items-center gap-3 px-4 py-3">
       <div className="min-w-0 flex-1 text-sm">
-        <div className="font-medium">{t('drafts.duplicateTitle')}</div>
+        <div className="text-[0.9375rem] font-semibold">{t('drafts.duplicateTitle')}</div>
         <div className="text-muted-foreground">
           {transaction.description} · {formatShortDate(transaction.occurredAt.slice(0, 10))} · {formatMoney(transaction.amount, currencySymbolFor(transaction.currency))}
         </div>
@@ -316,93 +321,107 @@ function PartEditor({ part, index, accounts, categories, symbol, similar, onChan
   }
 
   return (
-    <div className={cn('grid gap-4 sm:grid-cols-2', index !== null && 'rounded-xl border p-3 sm:p-4')}>
-      <div className="flex items-center justify-between gap-3 sm:col-span-2">
-        <SegmentedControl
-          label={t('transactionForm.type')}
-          value={part.kind}
-          onChange={changeKind}
-          options={[
-            { value: 'withdrawal', label: t('quickAdd.withdrawal') },
-            { value: 'deposit', label: t('quickAdd.deposit') },
-            { value: 'transfer', label: t('quickAdd.transfer') },
-          ]}
-        />
-        {onRemove && (
-          <Button variant="ghost" size="icon" aria-label={t('drafts.removePart')} title={t('drafts.removePart')} onClick={onRemove}>
-            <X className="h-4 w-4" />
-          </Button>
-        )}
-      </div>
-      <Field label={t('transactionForm.amount')}>
-        <div className="relative">
-          <Input type="number" inputMode="decimal" step="0.01" min="0.01" className="pr-8 tabular-nums" value={part.amount} onChange={(e) => onChange({ amount: e.target.value })} />
-          <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">{symbol}</span>
+    <section className="space-y-3">
+      {index !== null && (
+        <div className="flex items-center justify-between gap-3 px-1">
+          <h2 className="group-label">{t('drafts.partNumber', { number: index })}</h2>
+          {onRemove && (
+            <Button variant="ghost" size="icon" aria-label={t('drafts.removePart')} title={t('drafts.removePart')} onClick={onRemove}>
+              <X className="h-4 w-4" />
+            </Button>
+          )}
         </div>
-      </Field>
-      <Field label={t('transactionForm.descriptionField')}>
-        <DescriptionField id={`description-${part.key}`} required value={part.description} onChange={(description) => onChange({ description })} onPick={copyFrom} />
-        <Choices
-          label={t('drafts.recentWithPayee')}
-          options={recentDescriptions.map((recent) => ({
-            key: recent.description,
-            label: recent.description,
-            onPick: () => onChange({ description: recent.description, ...(recent.categoryId ? { categoryId: recent.categoryId } : {}) }),
-          }))}
-        />
-      </Field>
-      <Field label={t(part.kind === 'deposit' ? 'transactionForm.sourceRevenue' : 'transactionForm.sourceAsset')}>
-        <Combobox
-          options={options(sides.source, part.sourceId)}
-          value={part.sourceId}
-          onChange={(sourceId) => onChange({ sourceId })}
-          onCreate={sides.source === 'asset' ? undefined : (name) => onChange({ sourceId: `${NEW_PREFIX}${name}` })}
-          placeholder={t(sides.source === 'asset' ? 'transactionForm.selectAccount' : 'transactionForm.selectCounterparty')}
-          clearable={part.kind === 'deposit'}
-        />
+      )}
+      <SegmentedControl
+        label={t('transactionForm.type')}
+        value={part.kind}
+        onChange={changeKind}
+        options={[
+          { value: 'withdrawal', label: t('quickAdd.withdrawal') },
+          { value: 'deposit', label: t('quickAdd.deposit') },
+          { value: 'transfer', label: t('quickAdd.transfer') },
+        ]}
+        fill
+      />
+      <FormRowGroup>
+        <FormRow label={t('transactionForm.amount')}>
+          <div className="flex items-center justify-end gap-1">
+            <NumberInput aria-label={t('transactionForm.amount')} className="tabular-nums" value={part.amount} onValueChange={(value) => onChange({ amount: value })} />
+            <span className="text-[0.9375rem] text-muted-foreground">{symbol}</span>
+          </div>
+        </FormRow>
+        <FormRow wide>
+          <DescriptionField id={`description-${part.key}`} required placeholder={t('transactionForm.descriptionField')} value={part.description} onChange={(description) => onChange({ description })} onPick={copyFrom} />
+          <Choices
+            label={t('drafts.recentWithPayee')}
+            options={recentDescriptions.map((recent) => ({
+              key: recent.description,
+              label: recent.description,
+              onPick: () => onChange({ description: recent.description, ...(recent.categoryId ? { categoryId: recent.categoryId } : {}) }),
+            }))}
+          />
+        </FormRow>
+        <FormRow label={t(part.kind === 'deposit' ? 'transactionForm.sourceRevenue' : 'transactionForm.sourceAsset')}>
+          <Combobox
+            options={options(sides.source, part.sourceId)}
+            value={part.sourceId}
+            onChange={(sourceId) => onChange({ sourceId })}
+            onCreate={sides.source === 'asset' ? undefined : (name) => onChange({ sourceId: `${NEW_PREFIX}${name}` })}
+            placeholder={t('transactionForm.choose')}
+            clearable={part.kind === 'deposit'}
+          />
+        </FormRow>
         {part.kind === 'deposit' && !part.sourceId && <SimilarPayees similar={similar} type="revenue" onPick={(sourceId) => onChange({ sourceId })} />}
-      </Field>
-      <Field label={t(part.kind === 'withdrawal' ? 'transactionForm.destinationExpense' : 'transactionForm.destinationAsset')}>
-        <Combobox
-          options={options(sides.destination, part.destinationId)}
-          value={part.destinationId}
-          onChange={(destinationId) => onChange({ destinationId })}
-          onCreate={sides.destination === 'asset' ? undefined : (name) => onChange({ destinationId: `${NEW_PREFIX}${name}` })}
-          placeholder={t(sides.destination === 'asset' ? 'transactionForm.selectAccount' : 'transactionForm.selectCounterparty')}
-          clearable={part.kind === 'withdrawal'}
-        />
+        <FormRow label={t(part.kind === 'withdrawal' ? 'transactionForm.destinationExpense' : 'transactionForm.destinationAsset')}>
+          <Combobox
+            options={options(sides.destination, part.destinationId)}
+            value={part.destinationId}
+            onChange={(destinationId) => onChange({ destinationId })}
+            onCreate={sides.destination === 'asset' ? undefined : (name) => onChange({ destinationId: `${NEW_PREFIX}${name}` })}
+            placeholder={t('transactionForm.choose')}
+            clearable={part.kind === 'withdrawal'}
+          />
+        </FormRow>
         {part.kind === 'withdrawal' && !part.destinationId && <SimilarPayees similar={similar} type="expense" onPick={(destinationId) => onChange({ destinationId })} />}
-      </Field>
-      <Field label={t('transactionForm.category')} className="sm:col-span-2" optional>
-        <Combobox
-          options={[...categories, ...(isPending(part.categoryId) ? [{ value: part.categoryId, label: t('transactionForm.pendingNew', { name: pendingName(part.categoryId) }) }] : [])]}
-          value={part.categoryId}
-          onChange={(categoryId) => onChange({ categoryId })}
-          onCreate={(name) => onChange({ categoryId: `${NEW_PREFIX}${name}` })}
-          placeholder={t('transactionForm.selectCategory')}
-        />
-        <Choices
-          label={t('drafts.recentWithPayee')}
-          options={recentCategories.map((category) => ({ key: category.value, label: category.label, onPick: () => onChange({ categoryId: category.value }) }))}
-        />
-      </Field>
-      <Field label={t('classificationCommon.notes')} htmlFor={`notes-${part.key}`} className="sm:col-span-2" optional>
-        <Textarea id={`notes-${part.key}`} value={part.notes} onChange={(e) => onChange({ notes: e.target.value })} />
-      </Field>
-    </div>
+        <FormRow label={t('transactionForm.category')}>
+          <Combobox
+            options={[...categories, ...(isPending(part.categoryId) ? [{ value: part.categoryId, label: t('transactionForm.pendingNew', { name: pendingName(part.categoryId) }) }] : [])]}
+            value={part.categoryId}
+            onChange={(categoryId) => onChange({ categoryId })}
+            clearable
+            onCreate={(name) => onChange({ categoryId: `${NEW_PREFIX}${name}` })}
+            placeholder={t('transactionForm.choose')}
+          />
+        </FormRow>
+        {recentCategories.length > 0 && (
+          <div className="px-4 pb-3">
+            <Choices
+              label={t('drafts.recentWithPayee')}
+              options={recentCategories.map((category) => ({ key: category.value, label: category.label, onPick: () => onChange({ categoryId: category.value }) }))}
+            />
+          </div>
+        )}
+        <FormRow wide>
+          <Textarea id={`notes-${part.key}`} aria-label={t('classificationCommon.notes')} placeholder={t('classificationCommon.notes')} value={part.notes} onChange={(e) => onChange({ notes: e.target.value })} />
+        </FormRow>
+      </FormRowGroup>
+    </section>
   )
 }
-
 
 /** "Similar: Esselunga · Esselunga Milano": a tap picks one. */
 function SimilarPayees({ similar, type, onPick }: { similar: AccountRef[]; type: AccountType; onPick: (id: string) => void }) {
   const { t } = useTranslation()
 
+  const options = similar.filter((account) => account.type === type)
+  if (options.length === 0) return null
   return (
+    <div className="px-4 pb-3">
     <Choices
       label={t('drafts.similar')}
-      options={similar.filter((account) => account.type === type).map((account) => ({ key: account.id, label: account.name, onPick: () => onPick(account.id) }))}
+      options={options.map((account) => ({ key: account.id, label: account.name, onPick: () => onPick(account.id) }))}
     />
+    </div>
   )
 }
 
@@ -411,10 +430,10 @@ function Choices({ label, options }: { label: string; options: { key: string; la
   if (options.length === 0) return null
 
   return (
-    <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs">
+    <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs">
       <span className="text-muted-foreground">{label}</span>
       {options.map((option) => (
-        <button key={option.key} type="button" onClick={option.onPick} className="max-w-full truncate rounded-full border px-2.5 py-1 hover:bg-muted">
+        <button key={option.key} type="button" onClick={option.onPick} className="max-w-full truncate rounded-full bg-muted px-2.5 py-1 font-medium hover:bg-accent">
           {option.label}
         </button>
       ))}

@@ -4,6 +4,7 @@ namespace App\Dashboard\Service;
 
 use App\Account\Service\AssetValueHistory;
 use App\Account\Service\AssetValues;
+use App\Core\Period\CalendarRange;
 use App\Core\Period\Days;
 use App\Core\Period\UserDayRange;
 use App\Dashboard\DTO\DashboardAccountResponse;
@@ -27,9 +28,12 @@ use App\Transaction\DTO\TransactionResponse;
  * accounts the user chose to show (balance line, latest transactions) and
  * how each instrument held went.
  *
- * Days are the user's calendar days. Values "at the end of the period" are
- * taken on its last day even when that is still to come (e.g. the current
- * month), so transactions dated later in the period count. Runs a fixed
+ * Days are the user's calendar days. Balances "at the end of the period"
+ * (net worth, investments, each account) are read on its last day, or today
+ * while that day is still to come (CalendarRange::balanceDay): transactions
+ * entered with a later date count once their day comes. Flows (income,
+ * expenses) cover the whole period, and the charts run to its end, the days
+ * after today drawn as what is expected. Runs a fixed
  * number of queries whatever the number of accounts or instruments.
  */
 class DashboardService
@@ -55,6 +59,8 @@ class DashboardService
         $startDay = $dayBefore->format('Y-m-d');
         $firstDay = $from->format('Y-m-d');
         $lastDay = $to->format('Y-m-d');
+        // A period wholly to come keeps its day before: its change is then nothing.
+        $valuesDay = max(CalendarRange::balanceDay($to, $user), $dayBefore)->format('Y-m-d');
 
         $values = $this->assetValueHistory->forUser($user, $dayBefore, $to);
         $assetAccounts = $values->accounts;
@@ -73,13 +79,14 @@ class DashboardService
         $balance = bcsub($income, $expenses, 4);
 
         $netWorthStart = $values->netWorthOn($startDay);
-        $netWorthEnd = $values->netWorthOn($lastDay);
+        $netWorthEnd = $values->netWorthOn($valuesDay);
         $netWorthChange = bcsub($netWorthEnd, $netWorthStart, 4);
 
         $contributionsByInstrument = $this->contributions($values, $firstDay, $lastDay);
+        $contributionsToValuesDay = $valuesDay === $lastDay ? $contributionsByInstrument : $this->contributions($values, $firstDay, $valuesDay);
         $investmentsStart = $values->investmentsOn($startDay);
-        $investmentsEnd = $values->investmentsOn($lastDay);
-        $investmentContributions = array_reduce($contributionsByInstrument, static fn (string $sum, string $c) => bcadd($sum, $c, 4), '0.0000');
+        $investmentsEnd = $values->investmentsOn($valuesDay);
+        $investmentContributions = array_reduce($contributionsToValuesDay, static fn (string $sum, string $c) => bcadd($sum, $c, 4), '0.0000');
 
         $visibleAccounts = array_values(array_filter(
             $assetAccounts,
@@ -92,6 +99,7 @@ class DashboardService
         return new DashboardResponse(
             // Everything added up is in the user's currency (the accounts' own boxes show theirs).
             currencySymbol: $this->currencies->symbolOf($user->getCurrency()),
+            valuesOn: $valuesDay,
             summary: new DashboardSummaryResponse(
                 income: $income,
                 expenses: $expenses,
@@ -107,7 +115,7 @@ class DashboardService
                 investmentGain: bcsub(bcsub($investmentsEnd, $investmentsStart, 4), $investmentContributions, 4),
             ),
             accounts: array_map(
-                function (Account $account) use ($valueOn, $chartDays, $lastDay, $latestTransactions) {
+                function (Account $account) use ($valueOn, $chartDays, $valuesDay, $latestTransactions) {
                     $id = $account->getId()->toRfc4122();
 
                     return new DashboardAccountResponse(
@@ -115,7 +123,7 @@ class DashboardService
                         name: $account->getName(),
                         assetKind: $account->getAssetKind()?->value,
                         currencySymbol: $account->getCurrency()?->getSymbol(),
-                        balance: $valueOn($id, $lastDay),
+                        balance: $valueOn($id, $valuesDay),
                         history: array_map(static fn (string $day) => new DatedValueResponse($day, $valueOn($id, $day)), $chartDays),
                         transactions: $latestTransactions[$id] ?? [],
                     );
@@ -126,6 +134,11 @@ class DashboardService
             expenseAccounts: $expenseAccounts,
             revenueAccounts: $revenueAccounts,
             instruments: $this->instruments($trades, $valueByInstrument, $contributionsByInstrument, $prices, $startDay, $days, $chartDays),
+            // Up to the day the balances are read at: the days to come have no net worth yet.
+            netWorthHistory: array_map(
+                static fn (string $day) => new DatedValueResponse($day, $values->netWorthOn($day)),
+                array_values(array_filter([$startDay, ...$chartDays], static fn (string $day) => $day <= $valuesDay)),
+            ),
         );
     }
 

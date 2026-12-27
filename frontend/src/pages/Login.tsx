@@ -6,8 +6,9 @@ import { authApi } from '@/lib/auth-api';
 import { handleApiError } from '@/lib/error-handler';
 import { LanguageSelector } from '@/components/LanguageSelector';
 import { Button } from '@/components/ui/button';
+import FormRow, { FormRowGroup } from '@/components/FormRow'
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import Logo from '@/components/Logo';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function Login() {
@@ -59,7 +60,7 @@ export default function Login() {
 
   if (checkingReg) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted">
+      <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center">
           <div className="mx-auto h-8 w-8 animate-spin rounded-full border-b-2 border-foreground" />
           <p className="mt-4 text-muted-foreground">{t('common.loading')}</p>
@@ -69,21 +70,17 @@ export default function Login() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="absolute top-4 right-4">
         <LanguageSelector />
       </div>
-      <Card className="w-full max-w-md shadow-lg">
+      <Card className="w-full max-w-md border-0 bg-transparent shadow-none sm:border sm:bg-card">
         <CardHeader className="space-y-1">
           <div className="flex items-center justify-center mb-4">
-            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-[hsl(var(--series-2))] to-[hsl(var(--series-5))] flex items-center justify-center text-white font-bold text-xl">
-              F
-            </div>
+            <Logo className="h-12 w-12" />
           </div>
           <CardTitle className="page-title text-center">{t('auth.loginTitle')}</CardTitle>
-          <CardDescription className="text-center">
-            {hasUsers ? t('auth.loginTitle') : t('auth.noUsersFound')}
-          </CardDescription>
+          {!hasUsers && <CardDescription className="text-center">{t('auth.noUsersFound')}</CardDescription>}
         </CardHeader>
         <CardContent>
           {!hasUsers ? (
@@ -110,8 +107,8 @@ export default function Login() {
                 </div>
               )}
 
-              <div className="space-y-2">
-                <Label htmlFor="email">{t('common.email')}</Label>
+              <FormRowGroup>
+              <FormRow label={t('common.email')} htmlFor="email" wide>
                 <Input
                   id="email"
                   type="email"
@@ -122,10 +119,8 @@ export default function Login() {
                   autoComplete="email"
                   autoFocus
                 />
-              </div>
-
-              <div className="space-y-2">
-                <Label htmlFor="password">{t('common.password')}</Label>
+              </FormRow>
+              <FormRow label={t('common.password')} htmlFor="password" wide>
                 <Input
                   id="password"
                   type="password"
@@ -134,9 +129,10 @@ export default function Login() {
                   required
                   autoComplete="current-password"
                 />
-              </div>
+              </FormRow>
+              </FormRowGroup>
 
-              <Button type="submit" className="w-full" disabled={loading}>
+<Button type="submit" size="lg" className="w-full" disabled={loading}>
                 {loading ? t('common.loading') : t('auth.login')}
               </Button>
 

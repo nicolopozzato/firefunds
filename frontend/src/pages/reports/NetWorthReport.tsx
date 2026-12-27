@@ -1,10 +1,8 @@
-import { useMemo } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
-import { Landmark, LineChart, PiggyBank, TrendingUp } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
-import StatCard from '@/components/StatCard'
 import PillGroup from '@/components/ui/pill-group'
 import { Skeleton } from '@/components/ui/skeleton'
 import { ReportSectionTabs } from '@/components/layout/SectionTabs'
@@ -13,8 +11,9 @@ import MonthlyLineChart from '@/components/reports/MonthlyLineChart'
 import NetWorthTable from '@/components/reports/NetWorthTable'
 import NetWorthMonthList from '@/components/reports/NetWorthMonthList'
 import { useIsMobile } from '@/hooks/use-media-query'
+import ReportPanel from '@/components/reports/ReportPanel'
 import type { NetWorthView } from '@/components/reports/net-worth-lines'
-import { ReportCard, TooltipLine } from '@/components/reports/report-ui'
+import { ReportCard, ReportSummary, SummaryRow, TooltipLine } from '@/components/reports/report-ui'
 import { useNetWorthReport } from '@/hooks/use-reports'
 import { OTHER_COLOR } from '@/lib/chart'
 import { dateLocale, signedMoney } from '@/lib/report-format'
@@ -82,46 +81,35 @@ function SummaryCards({ report, compare }: { report: ReportData; compare: boolea
   const lastDate = last >= 0 ? report.months[last].date : null
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-      <StatCard
-        title={t('reports.netWorth')}
-        value={end !== null ? formatMoney(end, currency) : '—'}
-        icon={Landmark}
-        iconColor="yellow"
-        detail={lastDate ? t('reports.netWorthReport.on', { date: format(parseISO(lastDate), 'd MMMM yyyy', { locale }) }) : t('reports.netWorthReport.yearToCome')}
+    <ReportSummary
+      label={t('reports.netWorth')}
+      value={end !== null ? formatMoney(end, currency) : '—'}
+      detail={
+        <span className="text-muted-foreground">
+          {lastDate ? t('reports.netWorthReport.on', { date: format(parseISO(lastDate), 'd MMMM yyyy', { locale }) }) : t('reports.netWorthReport.yearToCome')}
+        </span>
+      }
+    >
+      <SummaryRow
+        label={t('reports.netWorthReport.sinceYearStart')}
+        value={change !== null ? <span className={moneyColorClass(change)}>{signedMoney(change, currency)}</span> : '—'}
+        detail={versus(beforeChange) ?? (change !== null && opening ? `${change > 0 ? '+' : ''}${formatPercent((change / Math.abs(opening)) * 100, 1)}` : null)}
       />
-      <StatCard
-        title={t('reports.netWorthReport.sinceYearStart')}
-        value={change !== null ? signedMoney(change, currency) : '—'}
-        valueClassName={change !== null ? moneyColorClass(change) : undefined}
-        icon={TrendingUp}
-        iconColor="blue"
-        detail={
-          versus(beforeChange) ??
-          (change !== null && opening ? `${change > 0 ? '+' : ''}${formatPercent((change / Math.abs(opening)) * 100, 1)}` : null)
-        }
-      />
-      <StatCard
-        title={t('reports.netWorthReport.fromSaving')}
-        value={signedMoney(saved, currency)}
-        valueClassName={moneyColorClass(saved)}
-        icon={PiggyBank}
-        iconColor="green"
+      <SummaryRow
+        label={t('reports.netWorthReport.fromSaving')}
+        value={<span className={moneyColorClass(saved)}>{signedMoney(saved, currency)}</span>}
         detail={versus(beforeSaved) ?? t('reports.netWorthReport.savingHint')}
       />
-      <StatCard
-        title={t('reports.netWorthReport.fromMarket')}
-        value={signedMoney(market, currency)}
-        valueClassName={moneyColorClass(market)}
-        icon={LineChart}
-        iconColor="orange"
+      <SummaryRow
+        label={t('reports.netWorthReport.fromMarket')}
+        value={<span className={moneyColorClass(market)}>{signedMoney(market, currency)}</span>}
         detail={versus(beforeMarket) ?? t('reports.netWorthReport.marketHint')}
       />
-    </div>
+    </ReportSummary>
   )
 }
 
-function TrendChart({ report, view, compare }: { report: ReportData; view: NetWorthView; compare: boolean }) {
+function TrendChart({ report, view, compare, onSelect }: { report: ReportData; view: NetWorthView; compare: boolean; onSelect: (index: number) => void }) {
   const { t, i18n } = useTranslation()
   const locale = dateLocale(i18n.language)
   const currency = report.currencySymbol
@@ -187,6 +175,7 @@ function TrendChart({ report, view, compare }: { report: ReportData; view: NetWo
           currency={currency}
           emptyLabel={t('charts.noData')}
           tooltip={tooltip}
+          onSelect={(index) => report.months[index].date !== null && onSelect(index)}
         />
       ) : (
         <GroupedBarChart
@@ -198,8 +187,10 @@ function TrendChart({ report, view, compare }: { report: ReportData; view: NetWo
           currency={currency}
           emptyLabel={t('charts.noData')}
           tooltip={tooltip}
+          onSelect={(index) => report.months[index].date !== null && onSelect(index)}
         />
       )}
+      <p className="mt-2 text-xs text-muted-foreground">{t('reports.netWorthReport.tapMonth')}</p>
     </ReportCard>
   )
 }
@@ -216,11 +207,19 @@ export default function NetWorthReport() {
   const currentYear = new Date().getFullYear()
   // Phones: a month at a time instead of the twelve columns.
   const isMobile = useIsMobile()
-
   const year = Number(searchParams.get('year')) || currentYear
   const view: NetWorthView = searchParams.has('view') ? (searchParams.get('view') === 'changes' ? 'changes' : 'values') : remembered.view
   const compare = searchParams.has('compare') ? searchParams.get('compare') === '1' : remembered.compare
   const { data: report, isLoading, isPlaceholderData, error, refetch } = useNetWorthReport(year)
+  // A month tapped on the chart: shown in the list below on phones, in a panel elsewhere.
+  const [month, setMonth] = useState<{ year: number; index: number } | null>(null)
+  const monthIndex = month?.year === year ? month.index : null
+  const listRef = useRef<HTMLDivElement>(null)
+  const selectMonth = (index: number) => {
+    setMonth({ year, index })
+    if (isMobile) listRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
+
 
   const update = (next: { year?: number; view?: NetWorthView; compare?: boolean }) => {
     const chosen = { year, view, compare, ...next }
@@ -236,7 +235,7 @@ export default function NetWorthReport() {
       <PageHeader title={t('reports.netWorthReport.title')} description={t('reports.netWorthReport.description')} />
       <ReportSectionTabs />
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 surface p-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <Stepper
           previousLabel={t('reports.netWorthReport.previousYear')}
           nextLabel={t('reports.netWorthReport.nextYear')}
@@ -282,11 +281,13 @@ export default function NetWorthReport() {
       ) : (
         <div className={cn('space-y-4 transition-opacity md:space-y-6', isPlaceholderData && 'opacity-60')}>
           <SummaryCards report={report} compare={compare} />
-          <TrendChart report={report} view={view} compare={compare} />
+          <TrendChart report={report} view={view} compare={compare} onSelect={selectMonth} />
           {isMobile ? (
-            <NetWorthMonthList report={report} view={view} compare={compare} />
+            <div ref={listRef} className="scroll-mt-20">
+              <NetWorthMonthList report={report} view={view} compare={compare} month={monthIndex} onMonthChange={(index) => setMonth({ year, index })} />
+            </div>
           ) : (
-            <section className="min-w-0 surface pb-2">
+            <section className="min-w-0 list-group pb-2">
               <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4">
                 <h3 className="section-title">
                   {view === 'values' ? t('reports.netWorthReport.tableValues') : t('reports.netWorthReport.tableChanges')}
@@ -297,6 +298,16 @@ export default function NetWorthReport() {
             </section>
           )}
         </div>
+      )}
+
+      {report && !isMobile && (
+        <ReportPanel
+          open={monthIndex !== null}
+          onClose={() => setMonth(null)}
+          title={view === 'values' ? t('reports.netWorthTrend') : t('reports.netWorthReport.monthlyChange')}
+        >
+          <NetWorthMonthList report={report} view={view} compare={compare} month={monthIndex} onMonthChange={(index) => setMonth({ year, index })} />
+        </ReportPanel>
       )}
     </div>
   )

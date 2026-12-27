@@ -1,11 +1,12 @@
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowDownCircle, ArrowLeftRight, ArrowUpCircle, CircleDashed, Inbox, Smartphone } from 'lucide-react'
+import { CircleDashed, Inbox, Smartphone } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import PageHeader from '@/components/PageHeader'
+import NoticeRow from '@/components/NoticeRow'
 import EmptyState from '@/components/EmptyState'
-import { MobileListCard, MobileListIcon, MobileListRow, MobileListSkeleton } from '@/components/MobileList'
+import { MobileListCard, MobileListRow, MobileListSkeleton } from '@/components/MobileList'
 import { Badge } from '@/components/ui/badge'
 import { Card } from '@/components/ui/card'
 import { useAllClassification } from '@/hooks/use-classification'
@@ -14,12 +15,18 @@ import { sourcesApi } from '@/lib/sources-api'
 import { currencySymbolFor, formatMoney, formatShortDate, formatTime24h } from '@/lib/utils'
 import type { Draft } from '@/types/draft'
 import LoadFailed from '@/components/LoadFailed'
+import KindChip from '@/components/KindChip'
 
-export function DraftIcon({ draft }: { draft: Draft }) {
-  if (draft.suggestion?.kind === 'transfer') return <ArrowLeftRight className="h-4 w-4 text-info" />
-  if (draft.direction === 'in') return <ArrowDownCircle className="h-4 w-4 text-positive" />
-  if (draft.direction === 'out') return <ArrowUpCircle className="h-4 w-4 text-negative" />
-  return <CircleDashed className="h-4 w-4 text-muted-foreground" />
+/** The kind it will most likely be, as every transaction shows it. */
+function DraftIcon({ draft }: { draft: Draft }) {
+  if (draft.suggestion?.kind === 'transfer') return <KindChip kind="transfer" />
+  if (draft.direction === 'in') return <KindChip kind="in" />
+  if (draft.direction === 'out') return <KindChip kind="out" />
+  return (
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] bg-muted text-muted-foreground">
+      <CircleDashed className="h-5 w-5" />
+    </span>
+  )
 }
 
 /**
@@ -54,18 +61,14 @@ export default function Drafts() {
         }
       />
 
-      {unread.map((source) => (
-        <button
-          key={source.id}
-          type="button"
-          onClick={() => navigate(`/sources/${source.id}`)}
-          className="flex w-full items-center gap-3 rounded-xl border border-warning/40 bg-warning/5 px-4 py-3 text-left text-sm hover:bg-warning/10"
-        >
-          <Smartphone className="h-4 w-4 shrink-0 text-warning" />
-          <span className="min-w-0 flex-1">{t('drafts.notUnderstood', { count: source.unread, app: source.appName })}</span>
-          <span className="shrink-0 font-medium text-primary">{t('drafts.teach')}</span>
-        </button>
-      ))}
+      {/* Notifications not understood: one line, the drafts come first. */}
+      {unread.length > 0 && (
+        <NoticeRow to={unread.length === 1 ? `/sources/${unread[0].id}` : '/sources'} icon={<Smartphone />}>
+          {unread.length === 1
+            ? t('drafts.notUnderstood', { count: unread[0].unread, app: unread[0].appName })
+            : t('drafts.notUnderstoodApps', { count: unread.length })}
+        </NoticeRow>
+      )}
 
       {loadError ? (
         <LoadFailed error={loadError} onRetry={() => void refetch()} canGoBack={false} />
@@ -83,9 +86,7 @@ export default function Drafts() {
                 key={draft.id}
                 onClick={() => navigate(`/transactions/drafts/${draft.id}`)}
                 leading={
-                  <MobileListIcon>
-                    <DraftIcon draft={draft} />
-                  </MobileListIcon>
+                  <DraftIcon draft={draft} />
                 }
                 title={
                   <span className="flex items-center gap-2">
@@ -106,7 +107,7 @@ export default function Drafts() {
                   ) : undefined
                 }
                 value={formatMoney(draft.direction === 'out' ? -Number(draft.amount) : Number(draft.amount), currencySymbolFor(draft.currency))}
-                valueClassName={draft.direction === 'out' ? 'text-negative' : draft.direction === 'in' ? 'text-positive' : undefined}
+                valueClassName={draft.direction === 'in' ? 'text-positive' : undefined}
               />
             ))}
           </MobileListCard>
@@ -122,9 +123,7 @@ export default function Drafts() {
                 key={draft.id}
                 onClick={() => navigate(draft.transactionIds[0] ? `/transactions/${draft.transactionIds[0]}` : `/transactions/drafts/${draft.id}`)}
                 leading={
-                  <MobileListIcon>
-                    <DraftIcon draft={draft} />
-                  </MobileListIcon>
+                  <DraftIcon draft={draft} />
                 }
                 title={
                   <span className="flex items-center gap-2">

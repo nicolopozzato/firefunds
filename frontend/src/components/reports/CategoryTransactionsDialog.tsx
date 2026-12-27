@@ -32,7 +32,7 @@ export default function CategoryTransactionsDialog({ cell, currency, onClose }: 
   const filter = cell
     ? { kind: cell.flow === 'expense' ? ('withdrawal' as const) : ('deposit' as const), categoryId: cell.categoryId ?? 'none', from: cell.from, to: cell.to }
     : null
-  const { data, isLoading } = useCategoryTransactions(filter, page)
+  const { data, isLoading } = useCategoryTransactions(filter, page, isMobile)
 
   const title = cell ? `${cell.categoryName} · ${cell.label}` : ''
   const description = cell ? t(cell.flow === 'expense' ? 'reports.cellExpenses' : 'reports.cellIncome', { amount: formatMoney(cell.total, currency) }) : ''

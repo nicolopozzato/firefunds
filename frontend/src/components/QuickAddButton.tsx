@@ -22,8 +22,9 @@ export default function QuickAddButton() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button size="icon" className="rounded-full" aria-label={t('quickAdd.title')} title={t('quickAdd.title')}>
-          <Plus className="h-5 w-5" />
+        <Button className="h-9 rounded-full px-4" aria-label={t('quickAdd.title')}>
+          <Plus className="mr-1.5 h-4 w-4" />
+          {t('quickAdd.new')}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">

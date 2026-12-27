@@ -1,10 +1,9 @@
+import LoadMore from '@/components/LoadMore'
 import { useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { format } from 'date-fns'
-import { it, enUS } from 'date-fns/locale'
 import { toast } from 'sonner'
-import { MoreHorizontal, Pencil, Trash2, CalendarRange, ListFilter, Copy } from 'lucide-react'
+import { MoreHorizontal, Pencil, Trash2, Copy } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent } from '@/components/ui/card'
 import {
@@ -21,8 +20,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
-import { MobileListCard, MobileListIcon, MobileListRow, MobileListSection, MobileListSkeleton } from '@/components/MobileList'
+import { MobileListCard, MobileListRow, MobileListSection, MobileListSkeleton } from '@/components/MobileList'
 import { useIsMobile } from '@/hooks/use-media-query'
+import ListWithDetail from '@/components/DetailPanel'
+import { isOpenRow, useDetailPanel, type DetailKind } from '@/hooks/use-detail-panel'
+
+/** Which detail a row opens beside the list: a money transaction's or a trade's. */
+function rowKind(transaction: Transaction): DetailKind {
+  return isInvestmentRow(transaction) ? 'trade' : 'cash'
+}
 import { groupByDay, useDayLabel } from '@/hooks/use-day-groups'
 import DateWithTime from '@/components/DateWithTime'
 import Pagination from '@/components/Pagination'
@@ -30,14 +36,18 @@ import TableSkeleton from '@/components/TableSkeleton'
 import FilterBar from '@/components/FilterBar'
 import PillGroup from '@/components/ui/pill-group'
 import { useTimeframe } from '@/contexts/TimeframeContext'
+import SwipeRow from '@/components/SwipeRow'
+import SortableHead from '@/components/SortableHead'
+import SortMenu from '@/components/SortMenu'
+import { sortsByDay, useListSort } from '@/hooks/use-list-sort'
 import { useTransactions, useDeleteTransaction } from '@/hooks/use-transactions'
 import { useDeleteInvestmentTransaction } from '@/hooks/use-investment-transactions'
 import { handleApiError } from '@/lib/error-handler'
 import AccountName from '@/components/AccountName'
 import ClassificationLink from '@/components/ClassificationLink'
-import { amountColorClass, amountCurrency, clonePath, detailPath, editPath, isInvestmentRow, signedAmount } from '@/lib/transaction-display'
-import TransactionKindIcon from '@/components/TransactionKindIcon'
-import { cn, currencySymbolFor, formatMoney, formatQuantity } from '@/lib/utils'
+import { amountColorClass, amountCurrency, clonePath, detailPath, editPath, isInvestmentRow, signedAmount, moneyKindOf } from '@/lib/transaction-display'
+import KindChip from '@/components/KindChip'
+import { cn, currencySymbolFor, formatMoney, formatQuantity, formatShortDate } from '@/lib/utils'
 import type { Transaction, TransactionListKind } from '@/types/transaction'
 import EmptyValue from '@/components/EmptyValue'
 import { useKeepPageInRange, useListPage } from '@/hooks/use-list-page'
@@ -61,18 +71,21 @@ interface AccountTransactionsTableProps {
 }
 
 export default function AccountTransactionsTable({ accountId, isInvestmentAccount = false }: AccountTransactionsTableProps) {
-  const { t, i18n } = useTranslation()
+  const { t } = useTranslation()
   const navigate = useNavigate()
   const { timeframe } = useTimeframe()
   const isMobile = useIsMobile()
+  const panel = useDetailPanel()
   const dayLabel = useDayLabel()
   const [searchParams, setSearchParams] = useSearchParams()
   // In the URL, so it survives opening a transaction and coming back.
   const listFilter: InvestmentListFilter = isInvestmentAccount
     ? (INVESTMENT_LIST_FILTERS.find((value) => value === searchParams.get('transactions')) ?? 'all')
     : 'all'
-  const { page, setPage, showAll, setShowAll } = useListPage([timeframe.from.getTime(), timeframe.to.getTime(), listFilter])
-  const { data, isLoading, isPlaceholderData } = useTransactions(listFilter, page, showAll, accountId)
+  const [sort, setSort] = useListSort()
+  const byDay = sortsByDay(sort)
+  const { page, setPage } = useListPage([timeframe.from.getTime(), timeframe.to.getTime(), listFilter])
+  const { data, isLoading, isPlaceholderData } = useTransactions(listFilter, page, accountId, isMobile, sort)
   useKeepPageInRange(page, setPage, isPlaceholderData ? undefined : data)
   const transactions = data?.items
   const deleteTransaction = useDeleteTransaction()
@@ -86,11 +99,12 @@ export default function AccountTransactionsTable({ accountId, isInvestmentAccoun
     setSearchParams(next, { replace: true })
   }
 
-  const locale = i18n.language === 'it' ? it : enUS
-  const rangeLabel = t('transactionsCommon.rangeSuffix', {
-    from: format(timeframe.from, 'd MMMM yyyy', { locale }),
-    to: format(timeframe.to, 'd MMMM yyyy', { locale }),
-  })
+
+  // From a swipe: at once, the toast offers to undo it.
+  const remove = (transaction: Transaction) =>
+    (isInvestmentRow(transaction) ? deleteInvestmentTransaction : deleteTransaction).mutate(transaction.id, {
+      onError: (error) => toast.error(handleApiError(error)),
+    })
 
   const handleConfirmDelete = async () => {
     if (!transactionToDelete) return
@@ -108,37 +122,21 @@ export default function AccountTransactionsTable({ accountId, isInvestmentAccoun
 
   return (
     <div className="space-y-4">
-      <FilterBar
-        end={
-          <>
-            {isInvestmentAccount && (
-              <PillGroup
-                label={t('accountDetail.transactionsFilter')}
-                options={INVESTMENT_LIST_FILTERS.map((value) => ({
-                  value,
-                  label: t(`accountDetail.transactionsFilter_${value}`),
-                }))}
-                value={listFilter}
-                onChange={setListFilter}
-              />
-            )}
-            <button
-              type="button"
-              onClick={() => setShowAll(!showAll)}
-              className="flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground"
-            >
-              <ListFilter className="h-4 w-4" />
-              {showAll ? t('transactionsCommon.showCurrentRange') : t('transactionsCommon.showAll')}
-            </button>
-          </>
-        }
-      >
-        {/* Phones show the period in the top bar. */}
-        <div className={cn('items-center gap-2 text-sm text-muted-foreground', showAll ? 'flex' : 'hidden md:flex')}>
-          <CalendarRange className="h-4 w-4" />
-          {showAll ? t('transactionsCommon.allRange') : rangeLabel}
-        </div>
-      </FilterBar>
+      {isInvestmentAccount && (
+        <FilterBar
+          end={
+            <PillGroup
+              label={t('accountDetail.transactionsFilter')}
+              options={INVESTMENT_LIST_FILTERS.map((value) => ({
+                value,
+                label: t(`accountDetail.transactionsFilter_${value}`),
+              }))}
+              value={listFilter}
+              onChange={setListFilter}
+            />
+          }
+        />
+      )}
 
       {/* Phones: a list by day; each row names the other side of the transaction. */}
       {isMobile ? (
@@ -150,8 +148,12 @@ export default function AccountTransactionsTable({ accountId, isInvestmentAccoun
           </MobileListCard>
         ) : (
           <div className="space-y-4">
-            {groupByDay(transactions, (transaction) => transaction.occurredAt).map((group) => (
-              <MobileListSection key={group.day} title={dayLabel(group.date)}>
+            <SortMenu sort={sort} onSort={setSort} />
+            {(byDay
+              ? groupByDay(transactions, (transaction) => transaction.occurredAt).map((group) => ({ key: group.day, title: dayLabel(group.date), items: group.items }))
+              : [{ key: 'all', title: null, items: transactions }]
+            ).map((group) => (
+              <MobileListSection key={group.key} title={group.title}>
                 {group.items.map((transaction) => {
                   const outgoing = transaction.sourceAccount?.id === accountId
                   const other = outgoing ? transaction.destinationAccount : transaction.sourceAccount
@@ -160,13 +162,17 @@ export default function AccountTransactionsTable({ accountId, isInvestmentAccoun
                       ? `${formatQuantity(transaction.quantity)} × ${formatMoney(transaction.unitPrice, currencySymbolFor(transaction.unitPriceCurrency ?? transaction.currency))}`
                       : null
                   return (
-                    <MobileListRow
+                    <SwipeRow
                       key={transaction.id}
+                      actions={[
+                        { label: t('common.edit'), icon: <Pencil />, onAction: () => navigate(editPath(transaction)) },
+                        { label: t('common.delete'), icon: <Trash2 />, destructive: true, onAction: () => remove(transaction) },
+                      ]}
+                    >
+                    <MobileListRow
                       onClick={() => navigate(detailPath(transaction))}
                       leading={
-                        <MobileListIcon>
-                          <TransactionKindIcon transaction={transaction} />
-                        </MobileListIcon>
+                        <KindChip kind={moneyKindOf(transaction)} />
                       }
                       title={transaction.description ?? <EmptyValue />}
                       subtitle={[
@@ -177,38 +183,37 @@ export default function AccountTransactionsTable({ accountId, isInvestmentAccoun
                         .join(' · ')}
                       value={formatMoney(signedAmount(transaction, accountId), currencySymbolFor(amountCurrency(transaction, accountId)))}
                       valueClassName={amountColorClass(transaction)}
+                      valueDetail={byDay ? undefined : formatShortDate(transaction.occurredAt)}
                     />
+                    </SwipeRow>
                   )
                 })}
               </MobileListSection>
             ))}
-            {data && data.total > data.pageSize && (
-              <MobileListCard className="[&>div]:border-t-0">
-                <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={setPage} />
-              </MobileListCard>
-            )}
+            <LoadMore data={data} onPageChange={setPage} />
           </div>
         )
       ) : (
+        <ListWithDetail items={(transactions ?? []).map((transaction) => ({ kind: rowKind(transaction), id: transaction.id }))}>
         <Card className="overflow-hidden">
           <CardContent className="p-0 sm:p-0">
             {isLoading ? (
               <Table className="table-fixed">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[34px] pl-4 pr-0.5" />
+                    <TableHead className="w-[52px] pl-4 pr-0.5" />
                     <TableHead className="w-[26%]">{t('transactionsCommon.description')}</TableHead>
                     {isInvestmentAccount ? (
                       <>
                         <TableHead className="w-44 text-right">{t('investmentTransactions.operation')}</TableHead>
                         <TableHead className="hidden xl:table-cell w-24 text-right">{t('investmentTransactions.fees')}</TableHead>
                         <TableHead className="hidden xl:table-cell w-24 text-right">{t('investmentTransactions.taxes')}</TableHead>
-                        <TableHead className="w-28 text-right">{t('investmentTransactions.total')}</TableHead>
+                        <SortableHead column="amount" label={t('investmentTransactions.total')} sort={sort} onSort={setSort} className="w-28 text-right" />
                       </>
                     ) : (
-                      <TableHead className="w-28 text-right">{t('transactionsCommon.amount')}</TableHead>
+                      <SortableHead column="amount" label={t('transactionsCommon.amount')} sort={sort} onSort={setSort} className="w-28 text-right" />
                     )}
-                    <TableHead className="w-[6.75rem]">{t('transactionsCommon.date')}</TableHead>
+                    <SortableHead column="date" label={t('transactionsCommon.date')} sort={sort} onSort={setSort} className="w-[6.75rem]" />
                     <TableHead>{t('transactionsCommon.source')}</TableHead>
                     <TableHead>{t('transactionsCommon.destination')}</TableHead>
                     {!isInvestmentAccount && <TableHead className="hidden xl:table-cell">{t('transactionsCommon.category')}</TableHead>}
@@ -241,19 +246,19 @@ export default function AccountTransactionsTable({ accountId, isInvestmentAccoun
               <Table className="table-fixed">
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-[34px] pl-4 pr-0.5" />
+                    <TableHead className="w-[52px] pl-4 pr-0.5" />
                     <TableHead className="w-[26%]">{t('transactionsCommon.description')}</TableHead>
                     {isInvestmentAccount ? (
                       <>
                         <TableHead className="w-44 text-right">{t('investmentTransactions.operation')}</TableHead>
                         <TableHead className="hidden xl:table-cell w-24 text-right">{t('investmentTransactions.fees')}</TableHead>
                         <TableHead className="hidden xl:table-cell w-24 text-right">{t('investmentTransactions.taxes')}</TableHead>
-                        <TableHead className="w-28 text-right">{t('investmentTransactions.total')}</TableHead>
+                        <SortableHead column="amount" label={t('investmentTransactions.total')} sort={sort} onSort={setSort} className="w-28 text-right" />
                       </>
                     ) : (
-                      <TableHead className="w-28 text-right">{t('transactionsCommon.amount')}</TableHead>
+                      <SortableHead column="amount" label={t('transactionsCommon.amount')} sort={sort} onSort={setSort} className="w-28 text-right" />
                     )}
-                    <TableHead className="w-[6.75rem]">{t('transactionsCommon.date')}</TableHead>
+                    <SortableHead column="date" label={t('transactionsCommon.date')} sort={sort} onSort={setSort} className="w-[6.75rem]" />
                     <TableHead>{t('transactionsCommon.source')}</TableHead>
                     <TableHead>{t('transactionsCommon.destination')}</TableHead>
                     {!isInvestmentAccount && <TableHead className="hidden xl:table-cell">{t('transactionsCommon.category')}</TableHead>}
@@ -265,10 +270,12 @@ export default function AccountTransactionsTable({ accountId, isInvestmentAccoun
                     <TableRow
                       key={transaction.id}
                       className="cursor-pointer"
-                      onClick={() => navigate(detailPath(transaction))}
+                      data-detail-id={`${rowKind(transaction)}:${transaction.id}`}
+                      data-state={isOpenRow(panel.current, rowKind(transaction), transaction.id) ? 'selected' : undefined}
+                      onClick={() => panel.openRow({ kind: rowKind(transaction), id: transaction.id }, detailPath(transaction))}
                     >
                       <TableCell className="pl-4 pr-0.5">
-                        <TransactionKindIcon transaction={transaction} />
+                        <KindChip kind={moneyKindOf(transaction)} size="sm" />
                       </TableCell>
                       <TableCell className="font-medium">
                         <span className="cell-text" title={transaction.description ?? undefined}>{transaction.description ?? <EmptyValue />}</span>
@@ -346,6 +353,7 @@ export default function AccountTransactionsTable({ accountId, isInvestmentAccoun
             />
           )}
         </Card>
+        </ListWithDetail>
       )}
 
       <ConfirmDialog

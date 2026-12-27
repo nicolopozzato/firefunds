@@ -2,7 +2,6 @@ import { useParams, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import ClassificationForm from '@/components/ClassificationForm'
 import FormSkeleton from '@/components/FormSkeleton'
-import PageHeader from '@/components/PageHeader'
 import { useClassificationItem } from '@/hooks/use-classification'
 import type { ClassificationResource } from '@/lib/classification-api'
 
@@ -40,9 +39,9 @@ export default function ClassificationFormPage() {
 
   if (isEditing && isLoading) {
     return (
-      <div className="space-y-6">
-        <PageHeader title={t(copy.edit)} description={t(copy.description)} />
-        <FormSkeleton fieldCount={0} />
+      <div className="mx-auto max-w-xl space-y-5">
+        <h1 className="page-title">{t(copy.edit)}</h1>
+        <FormSkeleton fieldCount={2} />
       </div>
     )
   }
@@ -52,7 +51,6 @@ export default function ClassificationFormPage() {
       resource={resource}
       basePath={copy.basePath}
       title={t(isEditing ? copy.edit : copy.new)}
-      description={t(copy.description)}
       item={isEditing ? item : undefined}
     />
   )

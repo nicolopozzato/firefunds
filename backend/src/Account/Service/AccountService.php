@@ -9,6 +9,7 @@ use App\Core\Exception\ErrorCode;
 use App\Entity\Account;
 use App\Entity\AccountAdjustment;
 use App\Entity\AccountType;
+use App\Entity\AssetAccountKind;
 use App\Entity\User;
 use App\Repository\AccountAdjustmentRepository;
 use App\Currency\Service\ExchangeRateService;
@@ -114,6 +115,9 @@ class AccountService
             $this->assertCurrencyChangeAllowed($account, $request->currencyCode);
             $this->applyAssetFields($account, $request->currencyCode, $request->openingBalance, $request->openingBalanceDate);
             $adjustments = $this->applyAdjustments($account, $request->adjustments) ?? $adjustments;
+            if ($request->assetKind !== null && $account->getAssetKind() !== AssetAccountKind::Investment) {
+                $account->setAssetKind(AssetAccountKind::from($request->assetKind));
+            }
         }
 
         $this->auditLog->logUpdated($account, $account->getUser(), $before, $adjustments);

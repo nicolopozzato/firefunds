@@ -1,4 +1,5 @@
 import { useTranslation } from 'react-i18next'
+import { useScrollEdges } from '@/hooks/use-scroll-edges'
 import { cn, formatMoney } from '@/lib/utils'
 import { changePercent, dateLocale, periodLabel, formatReportRange } from '@/lib/report-format'
 import { parseISO } from 'date-fns'
@@ -38,8 +39,9 @@ const AVERAGE_WIDTH = 92
 const COMPARISON_WIDTH = 100
 const CHANGE_WIDTH = 64
 /** A shadow on the edge of a column kept in view, so the columns scrolling under it are seen to go on. */
-const LEFT_EDGE = 'shadow-[6px_0_6px_-6px_hsl(var(--foreground)/0.25)]'
-const RIGHT_EDGE = 'shadow-[-6px_0_6px_-6px_hsl(var(--foreground)/0.25)]'
+// The fixed columns' edge, drawn only while rows pass under them (useScrollEdges).
+const LEFT_EDGE = 'transition-shadow group-data-[left]/scroll:shadow-[6px_0_6px_-6px_hsl(var(--foreground)/0.25)]'
+const RIGHT_EDGE = 'transition-shadow group-data-[right]/scroll:shadow-[-6px_0_6px_-6px_hsl(var(--foreground)/0.25)]'
 
 /** Strength of a cell's shading, 0 to 1, against the table's largest cell. */
 function shade(value: number, max: number): number {
@@ -56,6 +58,7 @@ function shade(value: number, max: number): number {
  */
 export default function CategoryTable({ title, flow, table, periods, by, comparison, from, to, currency, onOpen }: CategoryTableProps) {
   const { t, i18n } = useTranslation()
+  const scroll = useScrollEdges<HTMLDivElement>()
   const locale = dateLocale(i18n.language)
   const hasComparison = comparison !== null && table.comparisonTotal !== null
   const color = flow === 'expense' ? '--negative' : '--positive'
@@ -93,7 +96,7 @@ export default function CategoryTable({ title, flow, table, periods, by, compari
 
   if (table.rows.length === 0) {
     return (
-      <section className="surface p-4 sm:p-5">
+      <section className="list-group p-4 sm:p-5">
         <h3 className="mb-3 section-title">{title}</h3>
         <p className="py-8 text-center text-sm text-muted-foreground">{t(flow === 'expense' ? 'reports.noExpenses' : 'reports.noIncome')}</p>
       </section>
@@ -101,14 +104,14 @@ export default function CategoryTable({ title, flow, table, periods, by, compari
   }
 
   return (
-    <section className="min-w-0 surface">
+    <section className="min-w-0 list-group">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4">
         <h3 className="section-title">{title}</h3>
         <span className="text-xs text-muted-foreground">
           {t('reports.amountsIn', { currency: currency ?? '' })}
         </span>
       </div>
-      <div className="mt-3 overflow-x-auto">
+      <div ref={scroll.ref} data-left={scroll.left || undefined} data-right={scroll.right || undefined} className="group/scroll mt-3 overflow-x-auto">
         <table className="w-full border-separate border-spacing-0 text-sm">
           <thead>
             <tr className="text-xs text-muted-foreground">

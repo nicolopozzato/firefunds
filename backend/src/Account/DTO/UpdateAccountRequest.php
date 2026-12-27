@@ -30,6 +30,14 @@ final readonly class UpdateAccountRequest
         #[Assert\Length(exactly: 3)]
         public ?string $currencyCode = null,
 
+        /**
+         * A current account can become a savings deposit and back (they
+         * differ only in which group of the net worth they count in); an
+         * investment account stays one, and this is ignored for it.
+         */
+        #[Assert\Choice(choices: ['checking', 'deposit'])]
+        public ?string $assetKind = null,
+
         #[Decimal]
         public ?string $openingBalance = null,
 

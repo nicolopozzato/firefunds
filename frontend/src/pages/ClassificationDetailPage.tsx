@@ -1,3 +1,4 @@
+import { useIsMobile } from '@/hooks/use-media-query'
 import { useMemo, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -6,13 +7,12 @@ import { toast } from 'sonner'
 import { Pencil, Trash2 } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import PageActions from '@/components/PageActions'
-import Stat from '@/components/Stat'
+import Hero from '@/components/Hero'
 import EmptyState from '@/components/EmptyState'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import TransactionList from '@/components/TransactionList'
 import LoadFailed from '@/components/LoadFailed'
 import GroupedBarChart, { BarLegend } from '@/components/reports/GroupedBarChart'
-import { Card, CardContent } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import {
   useClassificationDeletionPreview,
@@ -36,6 +36,7 @@ const INCOME_COLOR = 'hsl(var(--positive))'
  * what was spent and received with it, month by month, and its transactions.
  */
 export default function ClassificationDetailPage() {
+  const isMobile = useIsMobile()
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const location = useLocation()
@@ -52,7 +53,7 @@ export default function ClassificationDetailPage() {
 
   const { data: item, isLoading, error, refetch } = useClassificationItem(resource, id)
   const { data: months, isLoading: isMonthsLoading } = useClassificationMonths(resource, id, from, to)
-  const { data: transactions, isLoading: isTransactionsLoading } = useClassificationTransactions(resource, id, from, to, page)
+  const { data: transactions, isLoading: isTransactionsLoading } = useClassificationTransactions(resource, id, from, to, page, isMobile)
   const { data: deletionPreview } = useClassificationDeletionPreview(resource, confirmDelete ? id : null)
   const deleteItem = useDeleteClassification(resource)
 
@@ -93,7 +94,7 @@ export default function ClassificationDetailPage() {
     return (
       <div className="space-y-6">
         <PageHeader title={t(`${resource}.title`)} />
-        <Skeleton className="h-28 w-full rounded-xl" />
+        <Skeleton className="h-20 w-2/3" />
         <Skeleton className="h-72 w-full rounded-xl" />
       </div>
     )
@@ -114,26 +115,27 @@ export default function ClassificationDetailPage() {
         }
       />
 
-      <Card>
-        <CardContent className="space-y-4 pt-4 sm:pt-5">
-          <div className="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
-            <Stat size="lg" label={t('classificationDetail.spent')} value={formatMoney(totalExpense, currency)} />
-            {hasIncome && <Stat size="lg" label={t('classificationDetail.received')} value={formatMoney(totalIncome, currency)} />}
-            <Stat size="lg" label={t('classificationDetail.transactions')} value={transactions?.total ?? '—'} />
-          </div>
-          {item.notes && (
-            <div className="border-t pt-4">
-              <div className="stat-label">{t('classificationCommon.notes')}</div>
-              <p className="mt-1 whitespace-pre-wrap text-sm">{item.notes}</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      {/* The one figure the page is about: what went on it (or came in, when only income did). */}
+      <Hero
+        label={t(hasIncome && totalExpense === 0 ? 'classificationDetail.received' : 'classificationDetail.spent')}
+        value={formatMoney(hasIncome && totalExpense === 0 ? totalIncome : totalExpense, currency)}
+        detail={
+          <span className="text-muted-foreground">
+            {[
+              hasIncome && totalExpense !== 0 ? `${t('classificationDetail.received')} ${formatMoney(totalIncome, currency)}` : null,
+              transactions ? t('classificationDetail.transactionCount', { count: transactions.total }) : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </span>
+        }
+      />
+      {item.notes && <p className="list-group whitespace-pre-wrap px-4 py-3 text-[0.9375rem]">{item.notes}</p>}
 
       {isMonthsLoading ? (
         <Skeleton className="h-72 w-full rounded-xl" />
       ) : (
-        <section className="surface p-4 sm:p-5">
+        <section className="list-group p-4 sm:p-5">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
             <h3 className="section-title">{t('classificationDetail.byMonth')}</h3>
             <BarLegend series={series} />
@@ -146,7 +148,7 @@ export default function ClassificationDetailPage() {
             tooltip={(index) => (
               <>
                 <div className="font-medium capitalize">{periodLabel(chart.keys[index], 'month', dateLocale(i18n.language), true)}</div>
-                <div className="text-negative">{t('classificationDetail.spent')}: {formatMoney(chart.expense[index], currency)}</div>
+                <div>{t('classificationDetail.spent')}: {formatMoney(chart.expense[index], currency)}</div>
                 {hasIncome && <div className="text-positive">{t('classificationDetail.received')}: {formatMoney(chart.income[index], currency)}</div>}
               </>
             )}

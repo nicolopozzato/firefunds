@@ -41,7 +41,7 @@ export default function QuickAddDrawer({ open, onOpenChange }: QuickAddDrawerPro
                 key={action.href}
                 type="button"
                 onClick={() => go(action.href)}
-                className="flex flex-col items-start gap-3 surface p-4 text-left text-sm font-medium transition-colors active:bg-accent"
+                className="flex flex-col items-start gap-3 list-group p-4 text-left text-sm font-medium transition-colors active:bg-accent"
               >
                 <span className={cn('flex h-10 w-10 items-center justify-center rounded-xl', action.tile, action.tone)}>
                   <action.icon className="h-5 w-5" />
@@ -54,7 +54,7 @@ export default function QuickAddDrawer({ open, onOpenChange }: QuickAddDrawerPro
           <p className="group-label mb-1.5 mt-5 px-1">
             {t('quickAdd.other')}
           </p>
-          <div className="divide-y overflow-hidden surface">
+          <div className="divide-y overflow-hidden list-group">
             {others.map((action) => (
               <button
                 key={action.href}

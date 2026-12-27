@@ -34,7 +34,7 @@ export default function DoneStep({ batch, onAnother }: { batch: ImportBatch; onA
   ].filter(Boolean)
 
   return (
-    <div className="surface flex flex-col items-center gap-3 px-6 py-12 text-center">
+    <div className="list-group flex flex-col items-center gap-3 px-6 py-12 text-center">
       <span className="flex h-12 w-12 items-center justify-center rounded-full bg-positive/10 text-positive">
         <CheckCircle2 className="h-6 w-6" />
       </span>

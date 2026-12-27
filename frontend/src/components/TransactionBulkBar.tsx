@@ -77,7 +77,7 @@ export default function TransactionBulkBar({ ids, onDone, floating }: Transactio
 
   if (floating) {
     return (
-      <div className="surface fixed inset-x-3 bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-40 space-y-2 p-3 shadow-lg animate-in fade-in-0 slide-in-from-bottom-2">
+      <div className="surface fixed inset-x-3 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-40 space-y-2 p-3 shadow-lg animate-in fade-in-0 slide-in-from-bottom-2">
         <div className="flex items-center gap-2">
           <span className="text-sm font-medium tabular-nums">{t('bulk.selected', { count: ids.length })}</span>
           {clear}

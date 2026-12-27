@@ -70,9 +70,9 @@ export function describeSchedule(schedule: Schedule, t: TFunction): string {
 }
 
 /** Out is negative, in is positive, a transfer only moves, a purchase is invested: the colour and sign of its amount. */
+/** As in the transaction lists: green when money comes in, muted for a transfer, the text's colour otherwise. */
 export function recurringAmountClass(kind: RecurringKind): string {
-  if (kind === 'purchase') return 'text-invest'
-  return kind === 'withdrawal' ? 'text-negative' : kind === 'deposit' ? 'text-positive' : 'text-info'
+  return kind === 'deposit' ? 'text-positive' : kind === 'transfer' ? 'text-muted-foreground' : ''
 }
 
 export function signedRecurringAmount(kind: RecurringKind, amount: string | number): number {

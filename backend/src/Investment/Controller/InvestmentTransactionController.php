@@ -20,6 +20,7 @@ use App\Repository\InvestmentTransactionAuditLogRepository;
 use App\Repository\InvestmentTransactionRepository;
 use App\Repository\RecurringTransactionRepository;
 use App\Transaction\DTO\DistributionEntryResponse;
+use App\Transaction\ListSort;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
@@ -75,7 +76,7 @@ class InvestmentTransactionController extends AbstractController
             }
         }
 
-        [$transactions, $total] = $this->investmentTransactionRepository->findByUserPaginated($user, $params, $account, $instrument, $from, $to, $recurring);
+        [$transactions, $total] = $this->investmentTransactionRepository->findByUserPaginated($user, $params, $account, $instrument, $from, $to, $recurring, ListSort::fromRequest($request));
 
         $items = array_map(
             static fn ($transaction) => InvestmentTransactionResponse::fromEntity($transaction),

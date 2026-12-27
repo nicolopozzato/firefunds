@@ -2,7 +2,7 @@ import { Fragment, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { format, isSameYear } from 'date-fns'
 import { it, enUS } from 'date-fns/locale'
-import { CalendarDays, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { Button } from '@/components/ui/button'
 import { Calendar } from '@/components/ui/calendar'
@@ -103,7 +103,7 @@ export default function TimeframeSelector() {
             aria-label={label}
             disabled={!canShift}
             onClick={() => shift(direction)}
-            className={cn('h-9 w-8 text-muted-foreground hover:text-foreground max-md:h-11', direction < 0 ? 'rounded-r-none' : 'rounded-l-none')}
+            className="h-9 w-9 shrink-0 rounded-full text-muted-foreground hover:bg-foreground/5 hover:text-foreground max-md:h-11 max-md:w-10"
           >
             <Icon className="h-4 w-4" />
           </Button>
@@ -174,16 +174,16 @@ export default function TimeframeSelector() {
     <Button
       variant="ghost"
       onClick={isMobile ? () => setOpen(true) : undefined}
-      className="h-9 min-w-0 gap-2 rounded-none border-x border-input px-2 font-normal text-foreground max-md:h-11 md:px-3"
+      className="h-9 min-w-0 gap-1.5 rounded-full px-1.5 font-semibold text-foreground hover:bg-foreground/5 max-md:h-11 max-md:text-base"
     >
-      <CalendarDays className="hidden h-4 w-4 text-muted-foreground min-[400px]:block" />
       <span className="truncate tabular-nums">{timeframeLabel(timeframe, locale, t('timeframe.all'), isMobile)}</span>
       <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
     </Button>
   )
 
   return (
-    <div className="flex min-w-0 items-center rounded-md border border-input bg-background">
+    // A capsule: ‹ December 2026 ›, the presets in a menu (a panel from the bottom on phones).
+    <div className="flex min-w-0 items-center rounded-full bg-muted">
       {arrow(-1)}
 
       {isMobile ? (

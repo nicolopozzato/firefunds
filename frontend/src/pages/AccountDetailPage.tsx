@@ -1,7 +1,7 @@
 import { useNavigate, useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { format } from 'date-fns'
-import { Pencil, Scale, Trash2 } from 'lucide-react'
+import { format, isToday, parseISO } from 'date-fns'
+import { ChevronDown, Pencil, Scale, Trash2 } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import PageActions from '@/components/PageActions'
 import BalanceLineChart from '@/components/BalanceLineChart'
@@ -26,6 +26,7 @@ import { formatDateTime, formatShortDate, formatIban, formatMoney, formatPercent
 import { useState } from 'react'
 import AfterTaxTooltip from '@/components/AfterTaxTooltip'
 import Stat from '@/components/Stat'
+import Hero from '@/components/Hero'
 import LoadFailed from '@/components/LoadFailed'
 
 export default function AccountDetailPage() {
@@ -40,7 +41,7 @@ export default function AccountDetailPage() {
   const from = format(timeframe.from, 'yyyy-MM-dd')
   const to = format(timeframe.to, 'yyyy-MM-dd')
 
-  // Balance, invested value and gain at the end of the selected period, like the dashboard's boxes.
+  // Balance, invested value and gain at the end of the selected period, or today while it goes on (the server reads no later), like the dashboard's boxes.
   const { data: account, isLoading, error, refetch } = useAccount(id ?? '', to)
   const isInvestmentAccount = account?.assetKind === 'investment'
   const { data: history, isLoading: isHistoryLoading } = useAccountBalanceHistory(id ?? '', from, to)
@@ -94,81 +95,62 @@ export default function AccountDetailPage() {
         }
       />
 
-      <Card>
-        <CardContent className="space-y-5 pt-4 sm:pt-5">
-          <div className="flex flex-wrap items-start justify-between gap-3">
-            <Stat
-              size="xl"
-              label={t('accountDetail.balanceOn', { date: formatDateTime(account.balanceDate) })}
-              valueClassName={moneyColorClass(isInvestmentAccount ? totalValue : account.currentBalance)}
-              value={
-                isInvestmentAccount ? (
-                  <AfterTaxTooltip variant="value" amount={totalValue} estimatedTax={account.estimatedTax} currencySymbol={account.currencySymbol}>
-                    {formatMoney(totalValue, account.currencySymbol)}
-                  </AfterTaxTooltip>
-                ) : (
-                  formatMoney(account.currentBalance, account.currencySymbol)
-                )
-              }
-              detail={
-                account.type === 'asset' && (
-                  <>
-                    {account.reconciledOn
-                      ? t('reconcile.lastChecked', { date: formatShortDate(account.reconciledOn) })
-                      : t('reconcile.neverChecked')}
-                    {' · '}
-                    <button type="button" className="font-medium text-primary hover:text-primary/80" onClick={() => setReconciling(true)}>
-                      {t('reconcile.action')}
-                    </button>
-                  </>
-                )
-              }
-            />
-            <div className="flex flex-wrap items-center gap-2">
-              {account.assetKind && <Badge variant="outline">{t(`accountsCommon.assetKind_${account.assetKind}`)}</Badge>}
-              {!account.isActive && <Badge variant="secondary">{t('accountsCommon.inactive')}</Badge>}
-            </div>
+      {/* The balance is today's, or the end of a period already gone: never in the future. */}
+      <Hero
+        label={
+          isToday(parseISO(account.balanceDate))
+            ? t('accountDetail.balanceToday')
+            : t('accountDetail.balanceOn', { date: formatDateTime(account.balanceDate) })
+        }
+        value={
+          <span className={Number(isInvestmentAccount ? totalValue : account.currentBalance) < 0 ? 'text-negative' : undefined}>
+            {isInvestmentAccount ? (
+              <AfterTaxTooltip variant="value" amount={totalValue} estimatedTax={account.estimatedTax} currencySymbol={account.currencySymbol}>
+                {formatMoney(totalValue, account.currencySymbol)}
+              </AfterTaxTooltip>
+            ) : (
+              formatMoney(account.currentBalance, account.currencySymbol)
+            )}
+          </span>
+        }
+        detail={
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5 font-normal text-muted-foreground">
+            {account.assetKind && <Badge variant="outline">{t(`accountsCommon.assetKind_${account.assetKind}`)}</Badge>}
+            {!account.isActive && <Badge variant="secondary">{t('accountsCommon.inactive')}</Badge>}
+            {account.type === 'asset' && (
+              <span>
+                {account.reconciledOn
+                  ? t('reconcile.lastChecked', { date: formatShortDate(account.reconciledOn) })
+                  : t('reconcile.neverChecked')}
+                {' · '}
+                <button type="button" className="font-medium text-foreground underline-offset-4 hover:underline" onClick={() => setReconciling(true)}>
+                  {t('reconcile.action')}
+                </button>
+              </span>
+            )}
           </div>
+        }
+      />
 
-          {(isInvestmentAccount || account.iban) && (
-            <div className="grid grid-cols-2 gap-x-6 gap-y-4 border-t pt-4 lg:grid-cols-4">
-              {isInvestmentAccount && (
-                <>
-                  <Stat label={t('accountDetail.available')} value={formatMoney(account.currentBalance, account.currencySymbol)} />
-                  <Stat label={t('accountDetail.investments')} value={formatMoney(account.investedValue ?? '0', account.currencySymbol)} />
-                  {account.gainAmount !== null && (
-                    <Stat
-                      label={t('accountDetail.gain')}
-                      valueClassName={moneyColorClass(account.gainAmount)}
-                      value={
-                        <AfterTaxTooltip variant="gain" amount={account.gainAmount} estimatedTax={account.estimatedTax} currencySymbol={account.currencySymbol}>
-                          {Number(account.gainAmount) >= 0 ? '+' : ''}
-                          {formatMoney(account.gainAmount, account.currencySymbol)}
-                        </AfterTaxTooltip>
-                      }
-                      detail={`${Number(account.gainPercent) >= 0 ? '+' : ''}${formatPercent(account.gainPercent ?? '0')}`}
-                    />
-                  )}
-                </>
-              )}
-              {account.iban && (
-                <Stat
-                  className="col-span-2"
-                  label={t('accountsCommon.iban')}
-                  value={<span className="select-all font-mono text-sm font-normal tracking-normal">{formatIban(account.iban)}</span>}
-                />
-              )}
-            </div>
+      {isInvestmentAccount && (
+        <div className="list-group grid grid-cols-2 gap-x-4 gap-y-3 p-4 sm:grid-cols-3">
+          <Stat label={t('accountDetail.available')} value={formatMoney(account.currentBalance, account.currencySymbol)} />
+          <Stat label={t('accountDetail.investments')} value={formatMoney(account.investedValue ?? '0', account.currencySymbol)} />
+          {account.gainAmount !== null && (
+            <Stat
+              label={t('accountDetail.gain')}
+              valueClassName={moneyColorClass(account.gainAmount)}
+              value={
+                <AfterTaxTooltip variant="gain" amount={account.gainAmount} estimatedTax={account.estimatedTax} currencySymbol={account.currencySymbol}>
+                  {Number(account.gainAmount) >= 0 ? '+' : ''}
+                  {formatMoney(account.gainAmount, account.currencySymbol)}
+                </AfterTaxTooltip>
+              }
+              detail={`${Number(account.gainPercent) >= 0 ? '+' : ''}${formatPercent(account.gainPercent ?? '0')}`}
+            />
           )}
-
-          {account.notes && (
-            <div className="border-t pt-4">
-              <div className="stat-label">{t('accountsCommon.notes')}</div>
-              <p className="mt-1 whitespace-pre-wrap text-sm">{account.notes}</p>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+        </div>
+      )}
 
       {isInvestmentAccount ? (
         isValueHistoryLoading ? (
@@ -178,7 +160,6 @@ export default function AccountDetailPage() {
             title={t('accountDetail.valueTrend')}
             points={valueHistory ?? []}
             currency={account.currencySymbol}
-            emptyLabel={t('charts.noData')}
           />
         )
       ) : isHistoryLoading ? (
@@ -188,7 +169,6 @@ export default function AccountDetailPage() {
           title={t('accountDetail.balanceTrend')}
           points={history ?? []}
           currency={account.currencySymbol}
-          emptyLabel={t('charts.noData')}
         />
       )}
 
@@ -229,6 +209,29 @@ export default function AccountDetailPage() {
       )}
 
       <AccountTransactionsTable accountId={account.id} isInvestmentAccount={isInvestmentAccount} />
+
+      {(account.iban || account.notes) && (
+        <details className="list-group group max-md:order-last">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3.5 text-[15px] font-semibold">
+            {t('accountDetail.details')}
+            <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="space-y-4 border-t border-border/70 px-4 py-3.5">
+            {account.iban && (
+              <Stat
+                label={t('accountsCommon.iban')}
+                value={<span className="select-all font-mono text-sm font-normal tracking-normal">{formatIban(account.iban)}</span>}
+              />
+            )}
+            {account.notes && (
+              <div>
+                <div className="stat-label">{t('accountsCommon.notes')}</div>
+                <p className="mt-1 whitespace-pre-wrap text-sm">{account.notes}</p>
+              </div>
+            )}
+          </div>
+        </details>
+      )}
 
       {account.type === 'asset' && <ReconcileDialog account={account} open={reconciling} onOpenChange={setReconciling} />}
 

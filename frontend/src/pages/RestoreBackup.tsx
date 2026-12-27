@@ -58,11 +58,11 @@ export default function RestoreBackup() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="absolute top-4 right-4">
         <LanguageSelector />
       </div>
-      <Card className="w-full max-w-md shadow-lg">
+      <Card className="w-full max-w-md border-0 bg-transparent shadow-none sm:border sm:bg-card">
         <CardHeader className="space-y-1">
           <CardTitle className="page-title text-center">{t('auth.restoreBackup')}</CardTitle>
           <CardDescription className="text-center">{t('auth.restoreDescription')}</CardDescription>

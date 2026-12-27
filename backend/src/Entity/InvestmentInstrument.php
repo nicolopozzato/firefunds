@@ -54,6 +54,10 @@ class InvestmentInstrument implements SoftDeletable
     #[ORM\Column(length: 20, enumType: InvestmentInstrumentType::class)]
     private InvestmentInstrumentType $type;
 
+    /** What its value follows (InvestmentAssetClass); null = not said, counted as invested. */
+    #[ORM\Column(length: 20, nullable: true, enumType: InvestmentAssetClass::class)]
+    private ?InvestmentAssetClass $assetClass = null;
+
     /**
      * ISO 4217 code of the currency the instrument is quoted in: its prices
      * (and a trade's unit price) are in it, whatever the currency of the
@@ -175,6 +179,17 @@ class InvestmentInstrument implements SoftDeletable
     public function setType(InvestmentInstrumentType $type): static
     {
         $this->type = $type;
+        return $this;
+    }
+
+    public function getAssetClass(): ?InvestmentAssetClass
+    {
+        return $this->assetClass;
+    }
+
+    public function setAssetClass(?InvestmentAssetClass $assetClass): static
+    {
+        $this->assetClass = $assetClass;
         return $this;
     }
 

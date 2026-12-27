@@ -1,3 +1,4 @@
+import type { ListSort } from '@/hooks/use-list-sort'
 import type { AuditLogEntry } from '@/types/audit-log'
 import { api } from './api'
 import type {
@@ -15,10 +16,11 @@ export const investmentTransactionsApi = {
     accountId?: string,
     instrumentId?: string,
     from?: string,
-    to?: string
+    to?: string,
+    sort?: ListSort,
   ): Promise<PaginatedResponse<InvestmentTransaction>> {
     const response = await api.get<PaginatedResponse<InvestmentTransaction>>('/api/investment-transactions', {
-      params: { page, pageSize, accountId, instrumentId, from, to },
+      params: { page, pageSize, accountId, instrumentId, from, to, sort: sort === 'date_desc' ? undefined : sort },
     })
     return response.data
   },

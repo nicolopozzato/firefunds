@@ -6,8 +6,7 @@ import AdminTabs from '@/components/layout/AdminTabs'
 import PageHeader from '@/components/PageHeader'
 import Pagination from '@/components/Pagination'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
+import SettingsSection from '@/components/SettingsSection'
 import { useRunTask, useTaskRuns, useTasks } from '@/hooks/use-admin'
 import { handleApiError } from '@/lib/error-handler'
 import { describeCron, runSummary } from '@/lib/task-runs'
@@ -44,7 +43,7 @@ function RunEntry({ task, run }: { task: ScheduledTask; run: TaskRun }) {
   const summary = runSummary(task.key, run)
 
   return (
-    <li className="space-y-1 py-3 first:pt-0 last:pb-0">
+    <li className="space-y-1 py-2.5 first:pt-0 last:pb-0">
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
         <span>
           {run.repeats > 1 && run.firstStartedAt
@@ -68,32 +67,30 @@ function RunLog({ task }: { task: ScheduledTask }) {
   const { data, isLoading } = useTaskRuns(task.key, page, RUNS_PER_PAGE, isOpen)
 
   return (
-    <details className="group rounded-md border" onToggle={(event) => setIsOpen(event.currentTarget.open)}>
-      <summary className="flex cursor-pointer list-none items-center gap-2 px-3 py-2 text-sm font-medium text-muted-foreground [&::-webkit-details-marker]:hidden">
+    <details className="group" onToggle={(event) => setIsOpen(event.currentTarget.open)}>
+      <summary className="flex cursor-pointer list-none items-center gap-2 py-1 text-sm font-medium [&::-webkit-details-marker]:hidden">
         {t('admin.tasks.log')}
-        <ChevronDown className="ml-auto h-4 w-4 transition-transform group-open:rotate-180" />
+        <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" />
       </summary>
-      <div className="border-t">
-        <div className="px-3 py-3">
-          {isLoading || !data ? (
-            <Skeleton className="h-24 w-full" />
-          ) : data.items.length === 0 ? (
-            <p className="text-sm text-muted-foreground">{t('admin.tasks.noRuns')}</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {data.items.map((run) => (
-                <RunEntry key={run.id} task={task} run={run} />
-              ))}
-            </ul>
-          )}
-        </div>
+      <div className="pt-2">
+        {isLoading || !data ? (
+          <Skeleton className="h-24 w-full" />
+        ) : data.items.length === 0 ? (
+          <p className="text-sm text-muted-foreground">{t('admin.tasks.noRuns')}</p>
+        ) : (
+          <ul className="divide-y divide-border/70">
+            {data.items.map((run) => (
+              <RunEntry key={run.id} task={task} run={run} />
+            ))}
+          </ul>
+        )}
         {data && <Pagination page={data.page} pageSize={data.pageSize} total={data.total} onPageChange={setPage} />}
       </div>
     </details>
   )
 }
 
-function TaskCard({ task, timezone }: { task: ScheduledTask; timezone: string }) {
+function TaskRow({ task, timezone }: { task: ScheduledTask; timezone: string }) {
   const { t } = useTranslation()
   const runTask = useRunTask()
   const latest = task.latestRun
@@ -111,48 +108,49 @@ function TaskCard({ task, timezone }: { task: ScheduledTask; timezone: string })
     }
   }
 
+  const scheduleText =
+    schedule === null
+      ? task.cron
+      : schedule.kind === 'every'
+        ? t('admin.tasks.scheduleEvery', { count: schedule.minutes })
+        : schedule.kind === 'hourly'
+          ? t('admin.tasks.scheduleHourly', { minute: String(schedule.minute).padStart(2, '0') })
+          : t('admin.tasks.scheduleDaily', { times: schedule.times.join(', '), timezone })
+
+  // A row of the list: its name, state and next run; opened, what it does, when, and its log.
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-4 space-y-0">
-        <div className="min-w-0 space-y-1.5">
-          <CardTitle className="flex flex-wrap items-center gap-2">
-            {t(`admin.tasks.task_${task.key}`)}
-            {latest && <Pill tone={RUN_TONES[latest.status]}>{t(`admin.tasks.status_${latest.status}`)}</Pill>}
-          </CardTitle>
-          <CardDescription>{t(`admin.tasks.taskDescription_${task.key}`)}</CardDescription>
+    <details className="group">
+      <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-2.5 [&::-webkit-details-marker]:hidden">
+        <div className="min-w-0 flex-1">
+          <div className="truncate text-[0.9375rem] font-medium">{t(`admin.tasks.task_${task.key}`)}</div>
+          <div className="truncate text-xs text-muted-foreground">
+            {t('admin.tasks.nextRun')} {instant(task.nextRunAt)}
+          </div>
         </div>
-        <Button variant="outline" size="sm" onClick={runNow} disabled={isRunning} className="shrink-0">
-          <Play className="mr-2 h-4 w-4" />
-          {isRunning ? t('admin.tasks.running') : t('admin.tasks.runNow')}
-        </Button>
-      </CardHeader>
-      <CardContent className="space-y-4">
+        {latest && <Pill tone={RUN_TONES[latest.status]}>{t(`admin.tasks.status_${latest.status}`)}</Pill>}
+        <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" />
+      </summary>
+      <div className="space-y-3 px-4 pb-4">
+        <p className="text-sm text-muted-foreground">{t(`admin.tasks.taskDescription_${task.key}`)}</p>
         <dl className="space-y-1.5 text-sm">
           <div className="flex justify-between gap-4">
             <dt className="shrink-0 text-muted-foreground">{t('admin.tasks.schedule')}</dt>
-            <dd className="text-right">
-              {schedule === null
-                ? task.cron
-                : schedule.kind === 'every'
-                  ? t('admin.tasks.scheduleEvery', { count: schedule.minutes })
-                  : schedule.kind === 'hourly'
-                  ? t('admin.tasks.scheduleHourly', { minute: String(schedule.minute).padStart(2, '0') })
-                  : t('admin.tasks.scheduleDaily', { times: schedule.times.join(', '), timezone })}
-            </dd>
+            <dd className="text-right">{scheduleText}</dd>
           </div>
           <div className="flex justify-between gap-4">
             <dt className="shrink-0 text-muted-foreground">{t('admin.tasks.lastDone')}</dt>
             <dd className="text-right">{task.lastDoneAt ? instant(task.lastDoneAt) : t('admin.tasks.never')}</dd>
           </div>
-          <div className="flex justify-between gap-4">
-            <dt className="shrink-0 text-muted-foreground">{t('admin.tasks.nextRun')}</dt>
-            <dd className="text-right">{instant(task.nextRunAt)}</dd>
-          </div>
         </dl>
-
-        <RunLog task={task} />
-      </CardContent>
-    </Card>
+        <div className="flex items-start justify-between gap-3">
+          <RunLog task={task} />
+          <Button variant="outline" size="sm" onClick={runNow} disabled={isRunning} className="shrink-0">
+            <Play className="mr-2 h-4 w-4" />
+            {isRunning ? t('admin.tasks.running') : t('admin.tasks.runNow')}
+          </Button>
+        </div>
+      </div>
+    </details>
   )
 }
 
@@ -165,89 +163,60 @@ export default function AdminTasks() {
 
   return (
     <div className="space-y-6">
-      <PageHeader title={t('admin.tasks.title')} description={t('admin.tasks.description')} />
+      <PageHeader title={t('admin.tasks.title')} />
       <AdminTabs />
 
       {isLoading || !overview ? (
         <Skeleton className="h-48 w-full rounded-xl" />
       ) : (
         <>
-          <div className="grid items-start gap-6 lg:grid-cols-2">
+          <div className="list-group divide-y divide-border/70">
             {overview.tasks.map((task) => (
-              <TaskCard key={task.key} task={task} timezone={overview.timezone} />
+              <TaskRow key={task.key} task={task} timezone={overview.timezone} />
             ))}
           </div>
 
           <div className="grid items-start gap-6 lg:grid-cols-2">
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('admin.tasks.prices')}</CardTitle>
-                <CardDescription>{t('admin.tasks.pricesDescription')}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {symbols.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-muted-foreground">{t('admin.tasks.noSymbols')}</p>
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t('admin.tasks.symbol')}</TableHead>
-                        <TableHead>{t('admin.tasks.latestClose')}</TableHead>
-                        <TableHead className="text-right">{t('admin.tasks.state')}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {symbols.map((row) => (
-                        <TableRow key={row.symbol}>
-                          <TableCell className="font-mono text-xs">{row.symbol}</TableCell>
-                          <TableCell className="whitespace-nowrap">{row.latestClose ? formatDateTime(row.latestClose) : '—'}</TableCell>
-                          <TableCell className="text-right">
-                            <Pill tone={DATA_TONES[row.status]}>{t(`admin.tasks.price_${row.status}`)}</Pill>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </CardContent>
-            </Card>
+            <SettingsSection title={t('admin.tasks.prices')} description={t('admin.tasks.pricesDescription')} contentClassName="px-0 py-0">
+              {symbols.length === 0 ? (
+                <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t('admin.tasks.noSymbols')}</p>
+              ) : (
+                <ul className="divide-y divide-border/70">
+                  {symbols.map((row) => (
+                    <li key={row.symbol} className="flex min-h-12 items-center gap-3 px-4 py-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="truncate font-mono text-sm">{row.symbol}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {t('admin.tasks.latestClose')} {row.latestClose ? formatDateTime(row.latestClose) : '—'}
+                        </div>
+                      </div>
+                      <Pill tone={DATA_TONES[row.status]}>{t(`admin.tasks.price_${row.status}`)}</Pill>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SettingsSection>
 
-            <Card>
-              <CardHeader>
-                <CardTitle>{t('admin.tasks.rates')}</CardTitle>
-                <CardDescription>{t('admin.tasks.ratesDescription')}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                {currencies.length === 0 ? (
-                  <p className="py-6 text-center text-sm text-muted-foreground">{t('admin.tasks.noCurrencies')}</p>
-                ) : (
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>{t('admin.tasks.currency')}</TableHead>
-                        <TableHead>{t('admin.tasks.latestRate')}</TableHead>
-                        <TableHead className="hidden sm:table-cell">{t('admin.tasks.published')}</TableHead>
-                        <TableHead className="text-right">{t('admin.tasks.state')}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {currencies.map((row) => (
-                        <TableRow key={row.currency}>
-                          <TableCell className="font-medium">{row.currency}</TableCell>
-                          <TableCell className="whitespace-nowrap">{row.latest ? formatDateTime(row.latest) : '—'}</TableCell>
-                          <TableCell className="hidden whitespace-nowrap sm:table-cell">
-                            {row.published ? `${formatDateTime(row.published)}${row.source ? ` · ${t(`exchangeRates.source_${row.source}`)}` : ''}` : '—'}
-                          </TableCell>
-                          <TableCell className="text-right">
-                            <Pill tone={DATA_TONES[row.status]}>{t(`admin.tasks.rate_${row.status}`)}</Pill>
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                )}
-              </CardContent>
-            </Card>
+            <SettingsSection title={t('admin.tasks.rates')} description={t('admin.tasks.ratesDescription')} contentClassName="px-0 py-0">
+              {currencies.length === 0 ? (
+                <p className="px-4 py-6 text-center text-sm text-muted-foreground">{t('admin.tasks.noCurrencies')}</p>
+              ) : (
+                <ul className="divide-y divide-border/70">
+                  {currencies.map((row) => (
+                    <li key={row.currency} className="flex min-h-12 items-center gap-3 px-4 py-2">
+                      <div className="min-w-0 flex-1">
+                        <div className="text-sm font-medium">{row.currency}</div>
+                        <div className="truncate text-xs text-muted-foreground">
+                          {t('admin.tasks.latestRate')} {row.latest ? formatDateTime(row.latest) : '—'}
+                          {row.published && ` · ${t('admin.tasks.published')} ${formatDateTime(row.published)}${row.source ? ` · ${t(`exchangeRates.source_${row.source}`)}` : ''}`}
+                        </div>
+                      </div>
+                      <Pill tone={DATA_TONES[row.status]}>{t(`admin.tasks.rate_${row.status}`)}</Pill>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </SettingsSection>
           </div>
         </>
       )}

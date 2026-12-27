@@ -16,7 +16,7 @@ final readonly class AccountListQuery
         public string $status = 'all',
 
         /** Asset accounts only: checking or investment; null = both. */
-        #[Assert\Choice(choices: ['checking', 'investment'])]
+        #[Assert\Choice(choices: ['checking', 'investment', 'deposit'])]
         public ?string $kind = null,
     ) {
     }

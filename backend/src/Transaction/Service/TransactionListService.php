@@ -9,6 +9,7 @@ use App\Entity\Account;
 use App\Entity\User;
 use App\Repository\InvestmentTransactionRepository;
 use App\Repository\TransactionRepository;
+use App\Transaction\ListSort;
 use App\Transaction\DTO\TransactionResponse;
 
 /**
@@ -32,7 +33,7 @@ final readonly class TransactionListService
      *
      * @param array{kind: string, from: ?\DateTimeImmutable, to: ?\DateTimeImmutable, account: ?Account, search: ?SearchQuery} $filter
      */
-    public function page(User $user, array $filter, PaginationParams $params): PaginatedResponse
+    public function page(User $user, array $filter, PaginationParams $params, ListSort $sort = ListSort::DateDesc): PaginatedResponse
     {
         [$rows, $total] = $this->transactionRepository->findAllKindIdsPaginated(
             $user,
@@ -42,6 +43,7 @@ final readonly class TransactionListService
             $filter['account'],
             ...self::halves($filter['kind']),
             search: $filter['search'],
+            sort: $sort,
         );
 
         $moneyIds = array_column(array_filter($rows, static fn (array $row) => $row[1] === 'money'), 0);

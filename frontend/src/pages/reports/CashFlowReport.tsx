@@ -1,10 +1,9 @@
 import { useMemo, useState } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { format, parseISO } from 'date-fns'
-import { ArrowDownToLine, CalendarRange, Scale, Wallet } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
-import StatCard from '@/components/StatCard'
 import LoadFailed from '@/components/LoadFailed'
 import PillGroup from '@/components/ui/pill-group'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -14,7 +13,7 @@ import { BarLegend } from '@/components/reports/GroupedBarChart'
 import MonthlyLineChart from '@/components/reports/MonthlyLineChart'
 import CashFlowPeriodDialog from '@/components/reports/CashFlowPeriodDialog'
 import { cashFlowAxisLabel, cashFlowPeriodLabel, layersTotal } from '@/components/reports/cash-flow-format'
-import { ReportCard, TooltipLine } from '@/components/reports/report-ui'
+import { ReportCard, ReportSummary, SummaryRow, TooltipLine } from '@/components/reports/report-ui'
 import { useIsMobile } from '@/hooks/use-media-query'
 import { useCashFlowReport } from '@/hooks/use-reports'
 import { OTHER_COLOR, SERIES_COLORS } from '@/lib/chart'
@@ -113,46 +112,35 @@ function SummaryCards({ report, measure }: { report: ReportData; measure: Measur
   const until = last ? format(parseISO(last.end), 'd MMMM yyyy', { locale }) : ''
 
   return (
-    <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-      <StatCard
-        title={t(measure === 'cash' ? 'reports.cashFlow.todayBalance' : 'reports.cashFlow.todayNetWorth')}
+    <ReportSummary
+      label={t(measure === 'cash' ? 'reports.cashFlow.endBalance' : 'reports.cashFlow.endNetWorth')}
+      value={<span className={cn(end < 0 && 'text-negative')}>{formatMoney(end, currency)}</span>}
+      detail={
+        <span className="text-muted-foreground">
+          <span className={moneyColorClass(end - opening)}>{signedMoney(end - opening, currency)}</span> {t('reports.cashFlow.onDate', { date: until })}
+        </span>
+      }
+    >
+      <SummaryRow
+        label={t(measure === 'cash' ? 'reports.cashFlow.todayBalance' : 'reports.cashFlow.todayNetWorth')}
         value={formatMoney(opening, currency)}
-        icon={Wallet}
-        iconColor="blue"
         detail={measure === 'netWorth' ? t('reports.cashFlow.ofWhichCash', { amount: formatMoney(report.opening, currency) }) : undefined}
       />
-      <StatCard
-        title={t(measure === 'cash' ? 'reports.cashFlow.endBalance' : 'reports.cashFlow.endNetWorth')}
-        value={formatMoney(end, currency)}
-        icon={CalendarRange}
-        iconColor="yellow"
-        detail={
-          <>
-            <span className={moneyColorClass(end - opening)}>{signedMoney(end - opening, currency)}</span> {t('reports.cashFlow.onDate', { date: until })}
-          </>
-        }
-      />
-      <StatCard
-        title={t('reports.cashFlow.lowest')}
-        value={formatMoney(lowest.value, currency)}
-        valueClassName={lowest.value < 0 ? 'text-negative' : undefined}
-        icon={ArrowDownToLine}
-        iconColor="orange"
+      <SummaryRow
+        label={t('reports.cashFlow.lowest')}
+        value={<span className={cn(lowest.value < 0 && 'text-negative')}>{formatMoney(lowest.value, currency)}</span>}
         detail={lowest.period ? cashFlowPeriodLabel(lowest.period, report.by, locale) : t('reports.cashFlow.today')}
       />
-      <StatCard
-        title={t('reports.cashFlow.net')}
-        value={signedMoney(net, currency)}
-        valueClassName={moneyColorClass(net)}
-        icon={Scale}
-        iconColor="green"
+      <SummaryRow
+        label={t('reports.cashFlow.net')}
+        value={<span className={moneyColorClass(net)}>{signedMoney(net, currency)}</span>}
         detail={t('reports.cashFlow.netHint')}
       />
-    </div>
+    </ReportSummary>
   )
 }
 
-function BalanceChart({ report, view, measure }: { report: ReportData; view: View; measure: Measure }) {
+function BalanceChart({ report, view, measure, onOpen }: { report: ReportData; view: View; measure: Measure; onOpen: (period: CashFlowPeriod) => void }) {
   const { t, i18n } = useTranslation()
   const locale = dateLocale(i18n.language)
   const currency = currencySymbolFor(report.currency)
@@ -187,7 +175,15 @@ function BalanceChart({ report, view, measure }: { report: ReportData; view: Vie
 
   return (
     <ReportCard title={t(measure === 'cash' ? 'reports.cashFlow.chartTitle' : 'reports.cashFlow.chartTitleNetWorth')} actions={view === 'accounts' ? <BarLegend series={series} /> : undefined}>
-      <MonthlyLineChart labels={labels} series={series} currency={currency} emptyLabel={t('reports.cashFlow.noAccounts')} tooltip={tooltip} />
+      <MonthlyLineChart
+        labels={labels}
+        series={series}
+        currency={currency}
+        emptyLabel={t('reports.cashFlow.noAccounts')}
+        tooltip={tooltip}
+        onSelect={(index) => onOpen(report.periods[index])}
+      />
+      <p className="mt-2 text-xs text-muted-foreground">{t('reports.cashFlow.tapPoint')}</p>
     </ReportCard>
   )
 }
@@ -199,7 +195,7 @@ function PeriodTable({ report, measure, onOpen }: { report: ReportData; measure:
   const amount = (value: number, className: string, sign: string) => (value === 0 ? <span className="text-muted-foreground">—</span> : <span className={className}>{`${sign}${formatMoney(value, currency)}`}</span>)
 
   return (
-    <section className="min-w-0 surface pb-2">
+    <section className="min-w-0 list-group pb-2">
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-4 pt-4">
         <h3 className="section-title">{t('reports.cashFlow.tableTitle')}</h3>
       </div>
@@ -218,8 +214,8 @@ function PeriodTable({ report, measure, onOpen }: { report: ReportData; measure:
             <tr key={period.start} onClick={() => onOpen(period)} className="cursor-pointer border-b last:border-0 hover:bg-muted/50">
               <td className="cell-text px-4 py-2">{cashFlowPeriodLabel(period, report.by, locale)}</td>
               <td className="px-2 py-2 text-right">{amount(layersTotal(period.income), 'text-positive', '+')}</td>
-              <td className="px-2 py-2 text-right">{amount(layersTotal(period.expense), 'text-negative', '−')}</td>
-              <td className="px-2 py-2 text-right">{amount(layersTotal(period.invested), 'text-invest', '−')}</td>
+              <td className="px-2 py-2 text-right">{amount(layersTotal(period.expense), '', '−')}</td>
+              <td className="px-2 py-2 text-right">{amount(layersTotal(period.invested), '', '−')}</td>
               <td className={cn('px-4 py-2 text-right font-semibold', periodValue(period, measure) < 0 && 'text-negative')}>{formatMoney(periodValue(period, measure), currency)}</td>
             </tr>
           ))}
@@ -238,7 +234,7 @@ function PeriodList({ report, measure, onOpen }: { report: ReportData; measure: 
   return (
     <section className="space-y-2">
       <h3 className="section-title">{t('reports.cashFlow.tableTitle')}</h3>
-      <ul className="surface divide-y">
+      <ul className="list-group divide-y">
         {report.periods.map((period) => {
           const out = layersTotal(period.expense) + layersTotal(period.invested)
           return (
@@ -247,7 +243,7 @@ function PeriodList({ report, measure, onOpen }: { report: ReportData; measure: 
                 <div className="min-w-0 flex-1">
                   <span className="block truncate text-sm font-medium">{cashFlowPeriodLabel(period, report.by, locale)}</span>
                   <span className="block text-xs tabular-nums text-muted-foreground">
-                    <span className="text-positive">+{formatMoney(layersTotal(period.income), currency)}</span> · <span className="text-negative">−{formatMoney(out, currency)}</span>
+                    <span className="text-positive">+{formatMoney(layersTotal(period.income), currency)}</span> · <span>−{formatMoney(out, currency)}</span>
                   </span>
                 </div>
                 <span className={cn('figure-sm tabular-nums', periodValue(period, measure) < 0 && 'text-negative')}>{formatMoney(periodValue(period, measure), currency)}</span>
@@ -276,6 +272,7 @@ export default function CashFlowReport() {
   const { view, measure, ...options } = choices
   const { data: report, isLoading, isPlaceholderData, error, refetch } = useCashFlowReport(options)
   const [opened, setOpened] = useState<CashFlowPeriod | null>(null)
+  const [moreOptions, setMoreOptions] = useState(false)
 
   const update = (next: Partial<Choices>) => {
     const chosen = { ...choices, ...next }
@@ -293,13 +290,21 @@ export default function CashFlowReport() {
       <PageHeader title={t('reports.cashFlow.title')} description={t('reports.cashFlow.description')} />
       <ReportSectionTabs />
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 surface p-3">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
         <PillGroup
           label={t('reports.cashFlow.horizon')}
           value={String(choices.months)}
           onChange={(value) => update({ months: Number(value) })}
           options={MONTHS.map((months) => ({ value: String(months), label: t(`reports.cashFlow.months_${months}`) }))}
         />
+        {isMobile && !moreOptions && (
+          <button type="button" className="flex h-9 items-center gap-1 text-sm font-medium" onClick={() => setMoreOptions(true)}>
+            {t('reports.cashFlow.moreOptions')}
+            <ChevronDown className="h-4 w-4" />
+          </button>
+        )}
+        {(!isMobile || moreOptions) && (
+        <>
         <PillGroup
           label={t('reports.cashFlow.by')}
           value={choices.by}
@@ -349,6 +354,8 @@ export default function CashFlowReport() {
             />
           </>
         )}
+        </>
+        )}
       </div>
 
       {!report && error ? (
@@ -366,7 +373,7 @@ export default function CashFlowReport() {
       ) : (
         <div className={cn('space-y-4 transition-opacity md:space-y-6', isPlaceholderData && 'opacity-60')}>
           <SummaryCards report={report} measure={measure} />
-          <BalanceChart report={report} view={view} measure={measure} />
+          <BalanceChart report={report} view={view} measure={measure} onOpen={setOpened} />
           <div className="space-y-1 text-xs text-muted-foreground">
             {measure === 'netWorth' && <p>{t('reports.cashFlow.heldNote')}</p>}
             {choices.layers.includes('estimated') && (

@@ -29,9 +29,9 @@ export interface DashboardSummary {
 export interface DashboardAccount {
   id: string
   name: string
-  assetKind: 'checking' | 'investment' | null
+  assetKind: 'checking' | 'investment' | 'deposit' | null
   currencySymbol: string | null
-  /** At the end of the period; for an investment account, free cash plus what is held. */
+  /** On `valuesOn`; for an investment account, free cash plus what is held. */
   balance: string
   history: DatedValue[]
   /** The latest in the period, newest first. */
@@ -56,10 +56,14 @@ export interface DashboardInstrument {
 
 export interface Dashboard {
   currencySymbol: string | null
+  /** The day the balances are read at (Y-m-d): the period's last, or today while that is still to come. */
+  valuesOn: string
   summary: DashboardSummary
   accounts: DashboardAccount[]
   expensesByCategory: DistributionEntry[]
   expenseAccounts: DistributionEntry[]
   revenueAccounts: DistributionEntry[]
   instruments: DashboardInstrument[]
+  /** The net worth day by day up to `valuesOn`. */
+  netWorthHistory: DatedValue[]
 }

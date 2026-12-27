@@ -1,6 +1,7 @@
 import { Fragment } from 'react'
 import { useTranslation } from 'react-i18next'
 import { endOfMonth, format, parseISO } from 'date-fns'
+import { useScrollEdges } from '@/hooks/use-scroll-edges'
 import { cn, formatMoney } from '@/lib/utils'
 import { dateLocale } from '@/lib/report-format'
 import { cellColor, formatCell, useNetWorthGroups, type Kind, type NetWorthView } from './net-worth-lines'
@@ -14,7 +15,8 @@ interface NetWorthTableProps {
 }
 
 /** A shadow on the name column's edge, so the months scrolling under it are seen to go on. */
-const LEFT_EDGE = 'shadow-[6px_0_6px_-6px_hsl(var(--foreground)/0.25)]'
+// The fixed columns' edge, drawn only while rows pass under them (useScrollEdges).
+const LEFT_EDGE = 'transition-shadow group-data-[left]/scroll:shadow-[6px_0_6px_-6px_hsl(var(--foreground)/0.25)]'
 
 /**
  * The net worth spreadsheet: every asset at the end of each month of the
@@ -25,6 +27,7 @@ const LEFT_EDGE = 'shadow-[6px_0_6px_-6px_hsl(var(--foreground)/0.25)]'
  */
 export default function NetWorthTable({ report, view, compare }: NetWorthTableProps) {
   const { t, i18n } = useTranslation()
+  const scroll = useScrollEdges<HTMLDivElement>()
   const locale = dateLocale(i18n.language)
   const currency = report.currencySymbol
   const groups = useNetWorthGroups(report, view)
@@ -47,7 +50,7 @@ export default function NetWorthTable({ report, view, compare }: NetWorthTablePr
   )
 
   return (
-    <div className="overflow-x-auto">
+    <div ref={scroll.ref} data-left={scroll.left || undefined} data-right={scroll.right || undefined} className="group/scroll overflow-x-auto">
       <table className="w-full border-separate border-spacing-0 text-sm">
         <thead>
           <tr className="text-xs text-muted-foreground">
@@ -82,8 +85,9 @@ export default function NetWorthTable({ report, view, compare }: NetWorthTablePr
             <Fragment key={group.key}>
               {group.title && (
                 <tr>
-                  <td colSpan={columns} className="sticky left-0 bg-card pb-1 pl-4 pt-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-                    {group.title}
+                  {/* A cell across the whole row scrolls with it: its text is what stays put. */}
+                  <td colSpan={columns} className="pb-1 pt-4">
+                    <span className="sticky left-4 text-xs font-semibold uppercase tracking-wide text-muted-foreground">{group.title}</span>
                   </td>
                 </tr>
               )}

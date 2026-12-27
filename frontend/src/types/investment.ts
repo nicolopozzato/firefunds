@@ -2,6 +2,9 @@ import type { DistributionEntry } from '@/types/transaction'
 
 export type InvestmentInstrumentType = 'etf' | 'stock' | 'bond' | 'fund' | 'cryptocurrency' | 'other'
 
+/** What an instrument's value follows; a money-market fund counts as money set aside, the rest as invested. */
+export type InvestmentAssetClass = 'equity' | 'bond' | 'money_market' | 'other'
+
 export interface InvestmentInstrument {
   id: string
   name: string
@@ -13,6 +16,8 @@ export interface InvestmentInstrument {
   isin: string | null
   /** This instrument's own capital gains tax percentage; null = the user's. */
   capitalGainsTaxRate: string | null
+  /** Null when not said (counted as invested). */
+  assetClass: InvestmentAssetClass | null
   createdAt: string
   updatedAt: string
   /** The detail only: the latest price recorded, whatever the period shown. */
@@ -28,6 +33,7 @@ export interface InvestmentInstrumentRequest {
   capitalGainsTaxRate?: string | null
   /** Left out on a new instrument: Yahoo's, else the user's. Left out on an edit: unchanged. */
   currencyCode?: string
+  assetClass?: InvestmentAssetClass | null
 }
 
 /** market: the provider's close; filled: carried over from the day before (no close that day); manual: the user's. */

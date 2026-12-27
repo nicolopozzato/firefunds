@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import SettingsSection from '@/components/SettingsSection'
+import DataExportSettings from '@/components/DataExportSettings'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import FormRow from '@/components/FormRow'
 import { useAuth } from '@/contexts/AuthContext'
 import { authApi } from '@/lib/auth-api'
 import { handleApiError } from '@/lib/error-handler'
@@ -81,109 +82,88 @@ export default function ProfileSettings() {
 
   return (
     <div className="space-y-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('profile.personalInfo')}</CardTitle>
-          <CardDescription>{t('profile.personalInfoDescription')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handleProfileSubmit} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <Label htmlFor="firstName">{t('common.firstName')}</Label>
-                <Input id="firstName" autoComplete="given-name" required value={firstName} onChange={(e) => setFirstName(e.target.value)} />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="lastName">{t('common.lastName')}</Label>
-                <Input id="lastName" autoComplete="family-name" required value={lastName} onChange={(e) => setLastName(e.target.value)} />
-              </div>
-              <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="email">{t('common.email')}</Label>
-                <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
-              </div>
-              {emailChanged && (
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="emailPassword">{t('profile.emailPassword')}</Label>
-                  <Input
-                    id="emailPassword"
-                    type="password"
-                    autoComplete="current-password"
-                    required
-                    value={emailPassword}
-                    onChange={(e) => setEmailPassword(e.target.value)}
-                  />
-                </div>
-              )}
-            </div>
-
-            {profileError && <p className="text-sm text-destructive">{profileError}</p>}
-            {profileSuccess && <p className="text-sm text-positive">{t('profile.saved')}</p>}
-
-            <div className="flex justify-end">
-              <Button type="submit" disabled={isSavingProfile}>
-                {t('common.save')}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle>{t('profile.changePassword')}</CardTitle>
-          <CardDescription>{t('profile.changePasswordDescription')}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={handlePasswordSubmit} className="space-y-4">
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2 sm:col-span-2">
-                <Label htmlFor="currentPassword">{t('profile.currentPassword')}</Label>
+      <form onSubmit={handleProfileSubmit} className="space-y-3">
+        <SettingsSection title={t('profile.personalInfo')} contentClassName="px-0 py-0">
+          <div className="divide-y divide-border/70">
+            <FormRow label={t('common.firstName')} htmlFor="firstName">
+              <Input id="firstName" autoComplete="given-name" required value={firstName} onChange={(e) => setFirstName(e.target.value)} />
+            </FormRow>
+            <FormRow label={t('common.lastName')} htmlFor="lastName">
+              <Input id="lastName" autoComplete="family-name" required value={lastName} onChange={(e) => setLastName(e.target.value)} />
+            </FormRow>
+            <FormRow label={t('common.email')} htmlFor="email">
+              <Input id="email" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} />
+            </FormRow>
+            {emailChanged && (
+              <FormRow label={t('profile.emailPassword')} htmlFor="emailPassword">
                 <Input
-                  id="currentPassword"
+                  id="emailPassword"
                   type="password"
                   autoComplete="current-password"
                   required
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  value={emailPassword}
+                  onChange={(e) => setEmailPassword(e.target.value)}
                 />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="newPassword">{t('profile.newPassword')}</Label>
-                <Input
-                  id="newPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={8}
-                  value={newPassword}
-                  onChange={(e) => setNewPassword(e.target.value)}
-                />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="confirmPassword">{t('profile.confirmNewPassword')}</Label>
-                <Input
-                  id="confirmPassword"
-                  type="password"
-                  autoComplete="new-password"
-                  required
-                  minLength={8}
-                  value={confirmPassword}
-                  onChange={(e) => setConfirmPassword(e.target.value)}
-                />
-              </div>
-            </div>
+              </FormRow>
+            )}
+          </div>
+        </SettingsSection>
+        {profileError && <p className="px-4 text-sm text-destructive">{profileError}</p>}
+        {profileSuccess && <p className="px-4 text-sm text-positive">{t('profile.saved')}</p>}
+        <div className="flex justify-end">
+          <Button type="submit" disabled={isSavingProfile}>
+            {t('common.save')}
+          </Button>
+        </div>
+      </form>
 
-            {passwordError && <p className="text-sm text-destructive">{passwordError}</p>}
-            {passwordSuccess && <p className="text-sm text-positive">{t('profile.passwordChanged')}</p>}
+      <form onSubmit={handlePasswordSubmit} className="space-y-3">
+        <SettingsSection title={t('profile.changePassword')} contentClassName="px-0 py-0">
+          <div className="divide-y divide-border/70">
+            <FormRow label={t('profile.currentPassword')} htmlFor="currentPassword">
+              <Input
+                id="currentPassword"
+                type="password"
+                autoComplete="current-password"
+                required
+                value={currentPassword}
+                onChange={(e) => setCurrentPassword(e.target.value)}
+              />
+            </FormRow>
+            <FormRow label={t('profile.newPassword')} htmlFor="newPassword">
+              <Input
+                id="newPassword"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+              />
+            </FormRow>
+            <FormRow label={t('profile.confirmNewPassword')} htmlFor="confirmPassword">
+              <Input
+                id="confirmPassword"
+                type="password"
+                autoComplete="new-password"
+                required
+                minLength={8}
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+            </FormRow>
+          </div>
+        </SettingsSection>
+        {passwordError && <p className="px-4 text-sm text-destructive">{passwordError}</p>}
+        {passwordSuccess && <p className="px-4 text-sm text-positive">{t('profile.passwordChanged')}</p>}
+        <div className="flex justify-end">
+          <Button type="submit" disabled={isSavingPassword}>
+            {t('profile.changePassword')}
+          </Button>
+        </div>
+      </form>
 
-            <div className="flex justify-end">
-              <Button type="submit" disabled={isSavingPassword}>
-                {t('profile.changePassword')}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
+      <DataExportSettings />
     </div>
   )
 }

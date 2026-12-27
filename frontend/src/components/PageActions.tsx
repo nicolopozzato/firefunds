@@ -106,7 +106,7 @@ export default function PageActions({ actions }: { actions: PageAction[] }) {
                 <DrawerDescription>{t('common.moreActions')}</DrawerDescription>
               </DrawerHeader>
               <div className="px-4 pb-4 pt-2">
-                <div className="divide-y overflow-hidden surface">
+                <div className="divide-y overflow-hidden list-group">
                   {menu.map((action) => (
                     <button
                       key={action.label}

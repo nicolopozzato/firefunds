@@ -171,6 +171,28 @@ class DashboardServiceTest extends KernelTestCase
         $this->assertSame(['Late night'], array_map(static fn ($t) => $t->description, $dashboard->accounts[0]->transactions));
     }
 
+    /**
+     * A period that runs past today: income and expenses cover all of it,
+     * transactions already entered for the days to come included, but the
+     * balances are today's, so an expense dated next week isn't spent yet.
+     */
+    public function testBalancesOfAPeriodStillGoingOnAreToday(): void
+    {
+        $today = new \DateTimeImmutable('today', new \DateTimeZone('Europe/Rome'));
+        $this->transfer($this->employer, $this->checking, '500.0000', $today->format('Y-m-d').' 00:01', 'Salary');
+        $this->transfer($this->checking, $this->supermarket, '200.0000', $today->modify('+7 days')->format('Y-m-d').' 10:00', 'Groceries');
+
+        $dashboard = $this->dashboard($today->modify('-3 days')->format('Y-m-d'), $today->modify('+10 days')->format('Y-m-d'));
+
+        $this->assertSame($today->format('Y-m-d'), $dashboard->valuesOn);
+        $this->assertSame('200.0000', $dashboard->summary->expenses, 'the expense to come is in the period');
+        $this->assertSame('1500.0000', $dashboard->summary->netWorthEnd, 'but not spent yet');
+        $this->assertSame('1500.0000', $dashboard->accounts[0]->balance);
+        $history = $dashboard->netWorthHistory;
+        $this->assertSame($today->format('Y-m-d'), end($history)->date, 'the line stops today');
+        $this->assertSame(['1000.0000', '1500.0000'], [$history[0]->value, end($history)->value]);
+    }
+
     public function testNothingYet(): void
     {
         $dashboard = $this->dashboard('2026-09-01', '2026-09-30');

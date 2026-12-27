@@ -36,7 +36,7 @@ export default function SegmentedControl<T extends string>({ label, options, val
         role="radiogroup"
         aria-label={label}
         className={cn(
-          'items-center rounded-lg border bg-muted/30 p-1',
+          'items-center rounded-full bg-muted p-1',
           fill ? 'flex w-full min-w-max gap-0.5' : 'inline-flex gap-1'
         )}
       >
@@ -50,10 +50,10 @@ export default function SegmentedControl<T extends string>({ label, options, val
               aria-checked={isActive}
               onClick={() => onChange(option.value)}
               className={cn(
-                'whitespace-nowrap rounded-md py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                'whitespace-nowrap rounded-full py-1 font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                 // Phones: at least 44px with the box around it, a finger's size.
-                fill ? 'flex-auto px-1.5 text-xs max-md:min-h-9' : 'px-2.5 text-sm max-md:min-h-9',
-                isActive ? 'bg-background text-foreground shadow-sm dark:bg-accent' : 'text-muted-foreground hover:text-foreground'
+                fill ? 'flex-auto px-2 text-[0.8125rem] max-md:min-h-9' : 'px-3 text-sm max-md:min-h-9',
+                isActive ? 'bg-card font-semibold text-foreground shadow-sm dark:bg-accent' : 'text-muted-foreground hover:text-foreground'
               )}
             >
               {option.label}

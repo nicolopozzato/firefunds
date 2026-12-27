@@ -88,7 +88,7 @@ export default function MonthlyFlowsChart({ title, flows, currency, emptyLabel }
   const hovered = chart && hoveredIndex !== null ? chart.bars[hoveredIndex] : null
 
   return (
-    <div className="surface p-4 sm:p-5">
+    <div className="list-group p-4 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="section-title">{title}</h3>
         {chart && (

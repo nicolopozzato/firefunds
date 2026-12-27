@@ -1,14 +1,13 @@
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { isToday, isTomorrow } from 'date-fns'
-import { CalendarClock, Plus } from 'lucide-react'
+import { CalendarClock } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import EmptyState from '@/components/EmptyState'
 import Stat from '@/components/Stat'
 import LoadFailed from '@/components/LoadFailed'
 import RecurringKindIcon from '@/components/RecurringKindIcon'
-import { MobileListCard, MobileListIcon, MobileListRow, MobileListSection, MobileListSkeleton } from '@/components/MobileList'
-import { Button } from '@/components/ui/button'
+import { MobileListCard, MobileListRow, MobileListSection, MobileListSkeleton } from '@/components/MobileList'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
 import PendingOccurrences from '@/components/PendingOccurrences'
@@ -47,13 +46,6 @@ export default function RecurringTransactions() {
       <PageHeader
         title={t('recurring.title')}
         description={t('recurring.description')}
-        actions={
-          // Phones add from the bottom bar's "+".
-          <Button onClick={() => navigate('/transactions/recurring/new')} className="hidden md:inline-flex">
-            <Plus className="mr-2 h-4 w-4" />
-            {t('recurring.add')}
-          </Button>
-        }
       />
 
 
@@ -77,11 +69,11 @@ export default function RecurringTransactions() {
 
           <Card>
             <CardContent className="grid grid-cols-2 gap-x-6 gap-y-4 pt-4 sm:pt-5 lg:grid-cols-4">
-              <Stat size="lg" label={t('recurring.monthlyExpenses')} valueClassName="text-negative" value={formatMoney(monthly('withdrawal'), currency)} />
+              <Stat size="lg" label={t('recurring.monthlyExpenses')} value={formatMoney(monthly('withdrawal'), currency)} />
               <Stat size="lg" label={t('recurring.monthlyIncome')} valueClassName="text-positive" value={formatMoney(monthly('deposit'), currency)} />
               <Stat size="lg" label={t('recurring.monthlyTransfers')} value={formatMoney(monthly('transfer'), currency)} />
               {active.some((one) => one.kind === 'purchase') ? (
-                <Stat size="lg" label={t('recurring.monthlyInvested')} valueClassName="text-invest" value={formatMoney(monthly('purchase'), currency)} />
+                <Stat size="lg" label={t('recurring.monthlyInvested')} value={formatMoney(monthly('purchase'), currency)} />
               ) : (
                 <Stat size="lg" label={t('recurring.active')} value={active.length} />
               )}
@@ -118,9 +110,7 @@ function RecurringRow({ recurring }: { recurring: RecurringTransaction }) {
     <MobileListRow
       onClick={() => navigate(`/transactions/recurring/${recurring.id}`)}
       leading={
-        <MobileListIcon>
-          <RecurringKindIcon kind={recurring.kind} />
-        </MobileListIcon>
+        <RecurringKindIcon kind={recurring.kind} />
       }
       title={
         <span className="flex items-center gap-2">
@@ -129,8 +119,9 @@ function RecurringRow({ recurring }: { recurring: RecurringTransaction }) {
             <Badge variant="secondary" className="shrink-0 font-normal">{t('recurring.paused')}</Badge>
           ) : ended ? (
             <Badge variant="secondary" className="shrink-0 font-normal">{t('recurring.ended')}</Badge>
-          ) : recurring.mode === 'confirm' ? (
-            <Badge variant="info" className="shrink-0 font-normal">{t('recurring.mode_confirm')}</Badge>
+          ) : recurring.mode === 'auto' ? (
+            // Most are confirmed by the real transaction: only the exception is marked.
+            <Badge variant="secondary" className="shrink-0 font-normal">{t('recurring.mode_auto')}</Badge>
           ) : null}
         </span>
       }
@@ -174,9 +165,7 @@ function UpcomingList({ occurrences }: { occurrences: Occurrence[] }) {
                 key={`${occurrence.recurring.id}-${day}`}
                 onClick={() => navigate(`/transactions/recurring/${occurrence.recurring.id}`)}
                 leading={
-                  <MobileListIcon>
-                    <RecurringKindIcon kind={occurrence.recurring.kind} />
-                  </MobileListIcon>
+                  <RecurringKindIcon kind={occurrence.recurring.kind} />
                 }
                 title={occurrence.recurring.description}
                 subtitle={`${occurrence.time} · ${t(occurrence.recurring.mode === 'confirm' ? 'recurring.toConfirm' : 'recurring.automatic')}`}

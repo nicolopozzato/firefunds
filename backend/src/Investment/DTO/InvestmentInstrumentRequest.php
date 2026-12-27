@@ -2,6 +2,7 @@
 
 namespace App\Investment\DTO;
 
+use App\Entity\InvestmentAssetClass;
 use App\Entity\InvestmentInstrumentType;
 use App\Core\Validation\Decimal;
 use Symfony\Component\Validator\Constraints as Assert;
@@ -37,7 +38,16 @@ final readonly class InvestmentInstrumentRequest
          */
         #[Assert\Length(exactly: 3)]
         public ?string $currencyCode = null,
+
+        /** What its value follows; null = not said. */
+        #[Assert\Choice(choices: ['equity', 'bond', 'money_market', 'other'])]
+        public ?string $assetClass = null,
     ) {
+    }
+
+    public function getAssetClass(): ?InvestmentAssetClass
+    {
+        return $this->assetClass !== null && $this->assetClass !== '' ? InvestmentAssetClass::from($this->assetClass) : null;
     }
 
     public function getInstrumentType(): InvestmentInstrumentType

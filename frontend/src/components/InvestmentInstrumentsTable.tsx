@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { MoreHorizontal, Pencil, Trash2, Plus } from 'lucide-react'
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
@@ -28,7 +28,7 @@ import type { InvestmentInstrument } from '@/types/investment'
 import EmptyValue from '@/components/EmptyValue'
 import { useAuth } from '@/contexts/AuthContext'
 import { formatRate } from '@/lib/capital-gains-tax'
-import { InvestmentSectionTabs } from '@/components/layout/SectionTabs'
+import { WealthSectionTabs } from '@/components/layout/SectionTabs'
 import { MobileListCard, MobileListRow, MobileListSkeleton } from '@/components/MobileList'
 import { useIsMobile } from '@/hooks/use-media-query'
 import { useKeepPageInRange, useListPage } from '@/hooks/use-list-page'
@@ -55,16 +55,9 @@ export default function InvestmentInstrumentsTable() {
       <PageHeader
         title={t('investmentInstruments.title')}
         description={t('investmentInstruments.description')}
-        actions={
-          // Phones add from the bottom bar's "+".
-          <Button onClick={() => navigate(`${basePath}/new`)} className="hidden md:inline-flex">
-            <Plus className="mr-2 h-4 w-4" />
-            {t('investmentInstruments.add')}
-          </Button>
-        }
       />
 
-      <InvestmentSectionTabs />
+      <WealthSectionTabs />
 
       {/* Phones: a list, each instrument opening its page (where edit and delete are). */}
       {loadError ? (

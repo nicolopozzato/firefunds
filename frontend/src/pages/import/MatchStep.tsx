@@ -45,7 +45,7 @@ export default function MatchStep({ accounts, payees, categories, mapping, onMap
   return (
     <>
       {notes.length > 0 && (
-        <ul className="surface space-y-1 px-4 py-3 text-sm text-muted-foreground">
+        <ul className="list-group space-y-1 px-4 py-3 text-sm text-muted-foreground">
           {notes.map((note) => (
             <li key={note}>{note}</li>
           ))}
@@ -53,9 +53,8 @@ export default function MatchStep({ accounts, payees, categories, mapping, onMap
       )}
 
       {accounts.length > 0 && (
-        <FormSection title={t('csvImport.matchAccounts')}>
-          <p className="mb-3 text-sm text-muted-foreground">{t('csvImport.matchAccountsHint')}</p>
-          <ul className="divide-y">
+        <FormSection title={t('csvImport.matchAccounts')} contentClassName="px-4 py-1">
+          <ul className="divide-y divide-border/70">
             {accounts.map((account) => {
               const target = mapping.accounts[lower(account.name)]
               return (
@@ -88,6 +87,7 @@ export default function MatchStep({ accounts, payees, categories, mapping, onMap
           </ul>
         </FormSection>
       )}
+      {accounts.length > 0 && <p className="-mt-3 px-4 text-xs text-muted-foreground">{t('csvImport.matchAccountsHint')}</p>}
 
       {payees.length > 0 && (
         <NameList
@@ -139,11 +139,11 @@ function NameList({
   const filtered = names.filter((entry) => (!onlyNew || !isKnown(entry.name)) && (search === '' || lower(entry.name).includes(lower(search))))
 
   return (
+    <>
     <FormSection
       title={title}
-      aside={<span className="text-sm font-normal text-muted-foreground">{t('csvImport.namesCount', { count: names.length, new: newCount })}</span>}
+      aside={<span className="shrink-0 text-xs text-muted-foreground">{t('csvImport.namesCount', { count: names.length, new: newCount })}</span>}
     >
-      <p className="mb-3 text-sm text-muted-foreground">{hint}</p>
       <div className="mb-2 flex flex-wrap items-center gap-2">
         <div className="relative min-w-0 flex-1 sm:max-w-xs">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
@@ -155,7 +155,7 @@ function NameList({
           </Button>
         )}
       </div>
-      <ul className="divide-y">
+      <ul className="divide-y divide-border/70">
         {filtered.slice(0, shown).map((entry) => {
           const target = targets[lower(entry.name)] ?? { kind: 'name', name: entry.name }
           const value = target.kind === 'none' ? NONE : target.name
@@ -168,7 +168,7 @@ function NameList({
             <li key={entry.name} className="grid gap-2 py-2.5 md:grid-cols-[minmax(0,1fr)_16rem] md:items-center md:gap-3">
               <div className="flex min-w-0 items-center gap-2">
                 <span className="cell-text">{entry.name}</span>
-                {!isKnown(entry.name) && <Badge variant="info" className="shrink-0 font-normal">{t('csvImport.newName')}</Badge>}
+                {!isKnown(entry.name) && <Badge variant="outline" className="shrink-0 font-normal">{t('csvImport.newName')}</Badge>}
                 <span className="shrink-0 text-xs text-muted-foreground tabular-nums">{entry.count}</span>
               </div>
               <Combobox
@@ -187,6 +187,8 @@ function NameList({
         </Button>
       )}
     </FormSection>
+    <p className="-mt-3 px-4 text-xs text-muted-foreground">{hint}</p>
+    </>
   )
 }
 

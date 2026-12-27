@@ -1,10 +1,9 @@
-import { ArrowDownCircle, ArrowUpCircle, Repeat, TrendingUp } from 'lucide-react'
+import KindChip from '@/components/KindChip'
 import type { RecurringKind } from '@/types/recurring'
 
+const KIND = { withdrawal: 'out', deposit: 'in', transfer: 'transfer', purchase: 'invest' } as const
+
 /** A recurring transaction's kind, as the transaction lists show it. */
-export default function RecurringKindIcon({ kind }: { kind: RecurringKind }) {
-  if (kind === 'deposit') return <ArrowDownCircle className="h-4 w-4 text-positive" />
-  if (kind === 'withdrawal') return <ArrowUpCircle className="h-4 w-4 text-negative" />
-  if (kind === 'purchase') return <TrendingUp className="h-4 w-4 text-invest" />
-  return <Repeat className="h-4 w-4 text-info" />
+export default function RecurringKindIcon({ kind, size = 'md' }: { kind: RecurringKind; size?: 'sm' | 'md' }) {
+  return <KindChip kind={KIND[kind]} size={size} />
 }

@@ -1,3 +1,4 @@
+import NumberInput from '@/components/NumberInput'
 import { useState, type FormEvent } from 'react'
 import { format } from 'date-fns'
 import { useTranslation } from 'react-i18next'
@@ -109,17 +110,13 @@ function RateForm({
         </Label>
         <div className="flex items-center gap-2">
           <span className="whitespace-nowrap text-sm text-muted-foreground">1 {currency} =</span>
-          <Input
+          <NumberInput
             id="rate-value"
-            type="number"
-            inputMode="decimal"
-            step="0.00000001"
-            min="0.00000001"
             required
             autoFocus={!isNew}
             className="tabular-nums"
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            onValueChange={(value) => setValue(value)}
           />
           <span className="text-sm text-muted-foreground">{ownSymbol}</span>
         </div>

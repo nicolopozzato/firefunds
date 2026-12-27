@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { format } from 'date-fns'
-import { presetForRange, rangeForPreset, shiftTimeframe } from './TimeframeContext'
+import { listBounds, presetForRange, rangeForPreset, shiftTimeframe } from './TimeframeContext'
 
 const day = (date: Date) => format(date, 'yyyy-MM-dd')
 const today = new Date(2026, 9, 20)
@@ -22,5 +22,10 @@ describe('timeframe', () => {
     const september = shiftTimeframe({ preset: 'currentMonth', ...rangeForPreset('currentMonth', today) }, -1, today)
     expect([september.preset, day(september.from), day(september.to)]).toEqual(['month', '2026-09-01', '2026-09-30'])
     expect(shiftTimeframe(september, 1, today).preset).toBe('currentMonth')
+  })
+
+  it('lists every date with "All", the period\'s days otherwise', () => {
+    expect(listBounds({ preset: 'all', ...rangeForPreset('all', today) })).toEqual({})
+    expect(listBounds({ preset: 'currentMonth', ...rangeForPreset('currentMonth', today) })).toEqual({ from: '2026-10-01', to: '2026-10-31' })
   })
 })

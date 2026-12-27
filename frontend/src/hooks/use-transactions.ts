@@ -1,20 +1,23 @@
+import type { ListSort } from '@/hooks/use-list-sort'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { transactionsApi } from '@/lib/transactions-api'
-import { useTimeframe } from '@/contexts/TimeframeContext'
+import { listBounds, useTimeframe } from '@/contexts/TimeframeContext'
 import type { CreateTransactionRequest, TransactionKind, TransactionListKind } from '@/types/transaction'
 import { dataChanged } from '@/lib/data-changed'
 import { offerUndo } from '@/lib/undo-delete'
+import { usePagedQuery } from '@/hooks/use-paged-query'
 
-export function useTransactions(kind: TransactionListKind, page = 1, showAll = false, accountId?: string) {
+/** The transactions in the selected period; every date with "All". */
+export function useTransactions(kind: TransactionListKind, page = 1, accountId?: string, accumulate = false, sort: ListSort = 'date_desc') {
   const { timeframe } = useTimeframe()
-  const from = showAll ? undefined : format(timeframe.from, 'yyyy-MM-dd')
-  const to = showAll ? undefined : format(timeframe.to, 'yyyy-MM-dd')
+  const { from, to } = listBounds(timeframe)
 
-  return useQuery({
-    queryKey: ['transactions', kind, from, to, page, accountId],
-    queryFn: () => transactionsApi.list(kind, from, to, page, undefined, accountId),
-    placeholderData: (previousData) => previousData,
+  return usePagedQuery({
+    queryKey: ['transactions', kind, from, to, accountId ?? null, sort],
+    fetchPage: (number) => transactionsApi.list(kind, from, to, number, undefined, accountId, undefined, sort),
+    page,
+    accumulate,
   })
 }
 
@@ -22,15 +25,16 @@ export function useTransactions(kind: TransactionListKind, page = 1, showAll = f
 export function useCategoryTransactions(
   filter: { kind: 'withdrawal' | 'deposit'; categoryId: string; from: string; to: string } | null,
   page: number,
+  accumulate = false,
 ) {
-  return useQuery({
-    queryKey: ['transactions', 'by-category', filter, page],
-    queryFn: () => transactionsApi.listByCategory(filter!.kind, filter!.categoryId, filter!.from, filter!.to, page),
+  return usePagedQuery({
+    queryKey: ['transactions', 'by-category', filter],
+    fetchPage: (number) => transactionsApi.listByCategory(filter!.kind, filter!.categoryId, filter!.from, filter!.to, number),
+    page,
+    accumulate,
     enabled: filter !== null,
-    // The previous page stays on screen while the next loads, but never
-    // another cell's transactions: those are not this list.
-    placeholderData: (previousData, previousQuery) =>
-      JSON.stringify(previousQuery?.queryKey[2]) === JSON.stringify(filter) ? previousData : undefined,
+    // Never another cell's transactions while this one's load: those are not this list.
+    keepPrevious: false,
   })
 }
 
@@ -118,5 +122,16 @@ export function useDeleteTransaction() {
       void dataChanged(queryClient)
       offerUndo(queryClient, () => transactionsApi.restore(id))
     },
+  })
+}
+
+/** What the list of the selected period adds up to, by kind (the totals under its title). */
+export function useTransactionTotals(kind: TransactionListKind) {
+  const { timeframe } = useTimeframe()
+  const { from, to } = listBounds(timeframe)
+
+  return useQuery({
+    queryKey: ['transactions', 'totals', kind, from, to],
+    queryFn: () => transactionsApi.totals(kind, from, to),
   })
 }

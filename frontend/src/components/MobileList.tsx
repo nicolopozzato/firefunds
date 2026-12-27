@@ -6,18 +6,23 @@ import { cn } from '@/lib/utils'
 
 /**
  * Phones: the building blocks of the lists that replace wide tables. Rows sit
- * in rounded cards, optionally under a heading (e.g. a day), and each opens
- * its detail page, where the actions are.
+ * in a rounded group, optionally under a heading (e.g. a day, with its total
+ * on the right), and each opens its detail page, where the actions are.
  */
 
 export function MobileListCard({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn('divide-y overflow-hidden surface', className)}>{children}</div>
+  return <div className={cn('list-group divide-y divide-border/70', className)}>{children}</div>
 }
 
-export function MobileListSection({ title, children }: { title: ReactNode; children: ReactNode }) {
+export function MobileListSection({ title, total, children }: { title: ReactNode; total?: ReactNode; children: ReactNode }) {
   return (
     <section>
-      <h3 className="group-label px-1 pb-1.5">{title}</h3>
+      {(title || total !== undefined) && (
+        <div className="flex items-baseline justify-between gap-3 px-1 pb-2">
+          <h3 className="group-label first-letter:uppercase">{title}</h3>
+          {total !== undefined && <span className="group-label tabular-nums">{total}</span>}
+        </div>
+      )}
       <MobileListCard>{children}</MobileListCard>
     </section>
   )
@@ -55,7 +60,7 @@ export function MobileListRow({ leading, title, subtitle, extra, value, valueCla
       aria-pressed={selecting ? selected : undefined}
       {...longPress}
       className={cn(
-        'flex w-full select-none items-center gap-3 px-4 py-3 text-left transition-colors [-webkit-touch-callout:none] active:bg-accent',
+        'flex min-h-[3.75rem] w-full select-none items-center gap-3 px-4 py-2.5 text-left transition-colors [-webkit-touch-callout:none] active:bg-accent',
         selected && 'bg-primary/5'
       )}
     >
@@ -72,13 +77,13 @@ export function MobileListRow({ leading, title, subtitle, extra, value, valueCla
         leading
       )}
       <span className="min-w-0 flex-1">
-        <span className="block truncate font-medium">{title}</span>
-        {subtitle && <span className="block truncate text-xs text-muted-foreground">{subtitle}</span>}
+        <span className="block truncate text-[0.9375rem] font-semibold">{title}</span>
+        {subtitle && <span className="block truncate text-[0.8125rem] text-muted-foreground">{subtitle}</span>}
         {extra}
       </span>
       {(value !== undefined || valueDetail) && (
         <span className="shrink-0 text-right">
-          {value !== undefined && <span className={cn('block text-sm font-semibold tabular-nums', valueClassName)}>{value}</span>}
+          {value !== undefined && <span className={cn('block text-[0.9375rem] font-semibold tabular-nums', valueClassName)}>{value}</span>}
           {valueDetail && <span className="block text-xs text-muted-foreground tabular-nums">{valueDetail}</span>}
         </span>
       )}

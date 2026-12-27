@@ -1,3 +1,4 @@
+import NumberInput from '@/components/NumberInput'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -92,15 +93,13 @@ export default function ReconcileDialog({ account, open, onOpenChange }: Reconci
         </Field>
         <Field label={t('reconcile.bankBalance')} htmlFor="reconcileBalance">
           <div className="relative">
-            <Input
+            <NumberInput
+ allowNegative
               id="reconcileBalance"
-              type="number"
-              inputMode="decimal"
-              step="0.01"
               autoFocus={!isMobile}
               className="pr-9 tabular-nums"
               value={balance}
-              onChange={(e) => setBalance(e.target.value)}
+              onValueChange={(value) => setBalance(value)}
             />
             <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">{symbol}</span>
           </div>
@@ -150,6 +149,7 @@ export default function ReconcileDialog({ account, open, onOpenChange }: Reconci
                   options={(categories?.items ?? []).map((category) => ({ value: category.id, label: category.name }))}
                   value={categoryId}
                   onChange={setCategoryId}
+                  clearable
                   placeholder={t('transactionForm.selectCategory')}
                 />
               </Field>

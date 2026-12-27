@@ -6,8 +6,9 @@ import { authApi } from '@/lib/auth-api';
 import { handleApiError } from '@/lib/error-handler';
 import { LanguageSelector } from '@/components/LanguageSelector';
 import { Button } from '@/components/ui/button';
+import FormRow, { FormRowGroup } from '@/components/FormRow'
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
+import Logo from '@/components/Logo';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 
 export default function Register() {
@@ -96,7 +97,7 @@ export default function Register() {
 
   if (checking) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted">
+      <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center">
           <div className="mx-auto h-8 w-8 animate-spin rounded-full border-b-2 border-foreground" />
           <p className="mt-4 text-muted-foreground">{t('common.loading')}</p>
@@ -107,11 +108,11 @@ export default function Register() {
 
   if (!registrationAllowed) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
+      <div className="min-h-screen flex items-center justify-center bg-background p-4">
         <div className="absolute top-4 right-4">
           <LanguageSelector />
         </div>
-        <Card className="w-full max-w-md shadow-lg">
+        <Card className="w-full max-w-md border-0 bg-transparent shadow-none sm:border sm:bg-card">
           <CardHeader>
             <CardTitle className="page-title text-center">{t('auth.registrationDisabled')}</CardTitle>
             <CardDescription className="text-center">
@@ -132,16 +133,14 @@ export default function Register() {
   }
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-background to-muted p-4">
+    <div className="min-h-screen flex items-center justify-center bg-background p-4">
       <div className="absolute top-4 right-4">
         <LanguageSelector />
       </div>
-      <Card className="w-full max-w-md shadow-lg">
+      <Card className="w-full max-w-md border-0 bg-transparent shadow-none sm:border sm:bg-card">
         <CardHeader className="space-y-1">
           <div className="flex items-center justify-center mb-4">
-            <div className="h-12 w-12 rounded-full bg-gradient-to-br from-[hsl(var(--series-2))] to-[hsl(var(--series-5))] flex items-center justify-center text-white font-bold text-xl">
-              F
-            </div>
+            <Logo className="h-12 w-12" />
           </div>
           <CardTitle className="page-title text-center">
             {hasUsers ? t('auth.createAccount') : t('auth.createAdminAccount')}
@@ -164,9 +163,8 @@ export default function Register() {
               </div>
             )}
 
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label htmlFor="firstName">{t('common.firstName')}</Label>
+            <FormRowGroup>
+              <FormRow label={t('common.firstName')} htmlFor="firstName" wide>
                 <Input
                   id="firstName"
                   name="firstName"
@@ -176,9 +174,8 @@ export default function Register() {
                   required
                   autoFocus
                 />
-              </div>
-              <div className="space-y-2">
-                <Label htmlFor="lastName">{t('common.lastName')}</Label>
+              </FormRow>
+              <FormRow label={t('common.lastName')} htmlFor="lastName" wide>
                 <Input
                   id="lastName"
                   name="lastName"
@@ -187,11 +184,8 @@ export default function Register() {
                   onChange={handleChange}
                   required
                 />
-              </div>
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="email">{t('common.email')}</Label>
+              </FormRow>
+            <FormRow label={t('common.email')} htmlFor="email" wide>
               <Input
                 id="email"
                 name="email"
@@ -202,10 +196,8 @@ export default function Register() {
                 required
                 autoComplete="email"
               />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="password">{t('common.password')}</Label>
+            </FormRow>
+            <FormRow label={t('common.password')} htmlFor="password" wide>
               <Input
                 id="password"
                 name="password"
@@ -215,10 +207,8 @@ export default function Register() {
                 required
                 autoComplete="new-password"
               />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="confirmPassword">{t('auth.confirmPassword')}</Label>
+            </FormRow>
+            <FormRow label={t('auth.confirmPassword')} htmlFor="confirmPassword" wide>
               <Input
                 id="confirmPassword"
                 name="confirmPassword"
@@ -228,9 +218,10 @@ export default function Register() {
                 required
                 autoComplete="new-password"
               />
-            </div>
+            </FormRow>
+            </FormRowGroup>
 
-            <Button type="submit" className="w-full" disabled={loading}>
+<Button type="submit" size="lg" className="w-full" disabled={loading}>
               {loading ? t('auth.creatingAccount') : hasUsers ? t('auth.createAccount') : t('auth.createAdminAccount')}
             </Button>
 

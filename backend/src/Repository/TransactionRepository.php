@@ -13,6 +13,7 @@ use App\Entity\Tag;
 use App\Entity\Transaction;
 use App\Entity\User;
 use App\Investment\Position\TradeCashEffect;
+use App\Transaction\ListSort;
 use App\Transaction\TransactionKind;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
@@ -45,11 +46,20 @@ class TransactionRepository extends ServiceEntityRepository
         Category|string|null $category = null,
         ?Tag $tag = null,
         ?RecurringTransaction $recurring = null,
+        ListSort $sort = ListSort::DateDesc,
     ): array {
         $qb = $this->createBaseQuery($user, $from, $to)
             ->leftJoin('t.recurring', 'rec')
             ->addSelect('rec');
         TransactionKind::applyDql($qb, $kind);
+        match ($sort) {
+            ListSort::DateDesc => null,
+            ListSort::DateAsc => $qb->orderBy('t.occurredAt', 'ASC')->addOrderBy('t.id', 'ASC'),
+            ListSort::AmountDesc, ListSort::AmountAsc => $qb
+                ->orderBy('t.amount', $sort === ListSort::AmountDesc ? 'DESC' : 'ASC')
+                ->addOrderBy('t.occurredAt', 'DESC')
+                ->addOrderBy('t.id', 'DESC'),
+        };
 
         if ($account !== null) {
             $qb->andWhere('t.sourceAccount = :account OR t.destinationAccount = :account')
@@ -94,10 +104,11 @@ class TransactionRepository extends ServiceEntityRepository
         bool $includeInvestment = true,
         ?string $moneyKind = null,
         ?SearchQuery $search = null,
+        ListSort $sort = ListSort::DateDesc,
     ): array {
         [$union, $queryParams] = $this->activityUnion(
-            "t.id, t.occurred_at, 'money' AS source",
-            "it.id, it.occurred_at, 'investment' AS source",
+            "t.id, t.occurred_at, 'money' AS source, t.amount AS sort_amount",
+            "it.id, it.occurred_at, 'investment' AS source, ".TradeCashEffect::totalSql('it').' AS sort_amount',
             $user, $from, $to, $account, $includeMoney, $includeInvestment, $moneyKind, $search,
         );
         if ($union === null) {
@@ -111,7 +122,7 @@ class TransactionRepository extends ServiceEntityRepository
         $rows = $connection->executeQuery(
             <<<SQL
                 SELECT id, occurred_at, source FROM ({$union}) combined
-                ORDER BY occurred_at DESC, id DESC
+                ORDER BY {$sort->sql()}
                 LIMIT :limit OFFSET :offset
                 SQL,
             $queryParams + ['limit' => $params->pageSize, 'offset' => $params->offset()],

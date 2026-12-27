@@ -30,7 +30,7 @@ export function UpdateRow() {
       href={update.latest.url}
       target="_blank"
       rel="noreferrer"
-      className="flex items-center gap-3 surface px-4 py-3 transition-colors active:bg-accent"
+      className="flex items-center gap-3 list-group px-4 py-3 transition-colors active:bg-accent"
     >
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-info/10 text-info">
         <ArrowUpCircle className="h-5 w-5" />

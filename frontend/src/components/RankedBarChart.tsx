@@ -63,7 +63,7 @@ function RankedBarList({ title, bars, total, color, currency, emptyLabel }: {
   const shown = expanded ? bars : bars.slice(0, MOBILE_ROWS)
 
   return (
-    <div className="surface p-4 sm:p-5">
+    <div className="list-group p-4 sm:p-5">
       <h3 className="mb-3 section-title">{title}</h3>
       {bars.length === 0 ? (
         <p className="py-6 text-center text-sm text-muted-foreground">{emptyLabel}</p>
@@ -164,7 +164,7 @@ export default function RankedBarChart({ title, entries, color, currency, emptyL
   }
 
   return (
-    <div className="surface p-4 sm:p-5">
+    <div className="list-group p-4 sm:p-5">
       <h3 className="mb-3 section-title">{title}</h3>
       <div ref={containerRef} className="relative">
         {!chart ? (

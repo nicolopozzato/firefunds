@@ -1,21 +1,24 @@
+import type { ListSort } from '@/hooks/use-list-sort'
+import { usePagedQuery } from '@/hooks/use-paged-query'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { format } from 'date-fns'
 import { investmentTransactionsApi } from '@/lib/investment-transactions-api'
-import { useTimeframe } from '@/contexts/TimeframeContext'
+import { listBounds, useTimeframe } from '@/contexts/TimeframeContext'
 import type { CreateInvestmentTransactionRequest } from '@/types/investment'
 import { dataChanged } from '@/lib/data-changed'
 import { offerUndo } from '@/lib/undo-delete'
 
-/** The trades in the selected timeframe, or all of them with `showAll`. */
-export function useInvestmentTransactions(page = 1, showAll = false, accountId?: string, instrumentId?: string) {
+/** The trades in the selected period; every date with "All". */
+/** Phones join the pages loaded so far (`accumulate`), for a list that loads as it scrolls. */
+export function useInvestmentTransactions(page = 1, accountId?: string, instrumentId?: string, accumulate = false, sort: ListSort = 'date_desc') {
   const { timeframe } = useTimeframe()
-  const from = showAll ? undefined : format(timeframe.from, 'yyyy-MM-dd')
-  const to = showAll ? undefined : format(timeframe.to, 'yyyy-MM-dd')
+  const { from, to } = listBounds(timeframe)
 
-  return useQuery({
-    queryKey: ['investment-transactions', from, to, page, accountId, instrumentId],
-    queryFn: () => investmentTransactionsApi.list(page, undefined, accountId, instrumentId, from, to),
-    placeholderData: (previousData) => previousData,
+  return usePagedQuery({
+    queryKey: ['investment-transactions', from, to, accountId ?? null, instrumentId ?? null, sort],
+    fetchPage: (number) => investmentTransactionsApi.list(number, undefined, accountId, instrumentId, from, to, sort),
+    page,
+    accumulate,
   })
 }
 

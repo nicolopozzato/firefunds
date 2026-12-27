@@ -21,6 +21,7 @@ interface SuggestingFieldProps<T> {
   value: string
   onChange: (value: string) => void
   required?: boolean
+  placeholder?: string
   /** A past entry picked from the list: the form copies what it shares with it. */
   onPick?: (item: T) => void
   /** The past entries offered for a text (none when it is empty). */
@@ -33,7 +34,7 @@ interface SuggestingFieldProps<T> {
  * same words, like a browser's autocomplete: a plain list under the field,
  * arrows and Enter to choose, Esc or typing on to ignore it.
  */
-function SuggestingField<T>({ id, value, onChange, required, onPick, useItems, describe }: SuggestingFieldProps<T>) {
+function SuggestingField<T>({ id, value, onChange, required, placeholder, onPick, useItems, describe }: SuggestingFieldProps<T>) {
   const { t } = useTranslation()
   const [open, setOpen] = useState(false)
   const [active, setActive] = useState(0)
@@ -68,6 +69,7 @@ function SuggestingField<T>({ id, value, onChange, required, onPick, useItems, d
       <Input
         id={id}
         required={required}
+        placeholder={placeholder}
         autoComplete="off"
         role="combobox"
         aria-expanded={visible}
@@ -122,6 +124,7 @@ interface DescriptionFieldProps<T> {
   value: string
   onChange: (value: string) => void
   required?: boolean
+  placeholder?: string
   onPick?: (item: T) => void
 }
 

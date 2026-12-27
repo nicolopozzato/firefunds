@@ -1,13 +1,11 @@
 import { useTranslation } from 'react-i18next'
-import { Landmark, Table2 } from 'lucide-react'
-import ChoiceCards from '@/components/ChoiceCards'
 import Combobox from '@/components/Combobox'
-import Field from '@/components/Field'
+import FormRow from '@/components/FormRow'
 import FormSection from '@/components/FormSection'
 import { Badge } from '@/components/ui/badge'
-import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import SegmentedControl from '@/components/ui/segmented-control'
+import { Switch } from '@/components/ui/switch'
 import { DATE_FORMATS, guessSettings, type CsvEncoding, type CsvRow, type CsvSettings } from '@/lib/csv'
 import type { ImportPreset } from '@/lib/import-api'
 import { cn, formatMoney, formatShortDate } from '@/lib/utils'
@@ -47,54 +45,58 @@ export default function ColumnsStep(props: ColumnsStepProps) {
   const header = table[settings.skipRows] ?? []
   const columns = header.map((name, i) => ({ value: String(i), label: `${columnLetter(i)} · ${name.trim() || '—'}` }))
   const optional = (value: number | null, onChange: (column: number | null) => void, label: string) => (
-    <Field label={label} optional>
+    <FormRow label={label}>
       <SelectField
         label={label}
         value={value === null ? NONE : String(value)}
         onChange={(v) => onChange(v === NONE ? null : Number(v))}
         options={[{ value: NONE, label: t('csvImport.none') }, ...columns]}
       />
-    </Field>
+    </FormRow>
   )
 
   return (
     <>
       <FormSection
         title={props.fileName}
-        aside={props.preset && <Badge variant="info" className="font-normal">{t('csvImport.recognised', { name: props.preset.name })}</Badge>}
-        contentClassName="space-y-5"
+        aside={props.preset && <Badge variant="outline" className="shrink-0 font-normal">{t('csvImport.recognised', { name: props.preset.name })}</Badge>}
+        contentClassName="px-0 py-0"
       >
-        <ChoiceCards
-          label={t('csvImport.fileKind')}
-          value={settings.accountMode}
-          onChange={(accountMode) => set({ accountMode, accountColumn: settings.accountColumn ?? 0 })}
-          options={[
-            { value: 'fixed', label: t('csvImport.kindStatement'), description: t('csvImport.kindStatementHint'), icon: Landmark },
-            { value: 'column', label: t('csvImport.kindLedger'), description: t('csvImport.kindLedgerHint'), icon: Table2 },
-          ]}
-        />
-        <div className="grid gap-4 sm:grid-cols-2">
+        <div className="px-4 py-3">
+          <SegmentedControl
+            label={t('csvImport.fileKind')}
+            value={settings.accountMode}
+            onChange={(accountMode) => set({ accountMode, accountColumn: settings.accountColumn ?? 0 })}
+            fill
+            options={[
+              { value: 'fixed', label: t('csvImport.kindStatement') },
+              { value: 'column', label: t('csvImport.kindLedger') },
+            ]}
+          />
+          <p className="mt-2 text-xs text-muted-foreground">{t(settings.accountMode === 'fixed' ? 'csvImport.kindStatementHint' : 'csvImport.kindLedgerHint')}</p>
+        </div>
+        <div className="divide-y divide-border/70 border-t border-border/70">
           {settings.accountMode === 'fixed' ? (
-            <Field label={t('csvImport.account')} className="sm:col-span-2">
+            <FormRow label={t('csvImport.account')}>
               <Combobox
                 options={props.accounts.map((item) => ({ value: item.id, label: item.name }))}
                 value={props.accountId}
                 onChange={props.onAccount}
-                placeholder={t('transactionForm.selectAccount')}
+                placeholder={t('transactionForm.choose')}
               />
-            </Field>
+            </FormRow>
           ) : (
-            <Field label={t('csvImport.accountColumn')} hint={t('csvImport.accountColumnHint')} className="sm:col-span-2">
+            <FormRow label={t('csvImport.accountColumn')}>
               <SelectField label={t('csvImport.accountColumn')} value={String(settings.accountColumn ?? 0)} onChange={(v) => set({ accountColumn: Number(v) })} options={columns} />
-            </Field>
+            </FormRow>
           )}
           {props.sheets.length > 1 && (
-            <Field label={t('csvImport.sheet')}>
+            <FormRow label={t('csvImport.sheet')}>
               <SelectField label={t('csvImport.sheet')} value={props.sheet} onChange={props.onSheet} options={props.sheets.map((name) => ({ value: name, label: name }))} />
-            </Field>
+            </FormRow>
           )}
           {props.onEncoding && (
-            <Field label={t('csvImport.encoding')} hint={t('csvImport.encodingHint')}>
+            <FormRow label={t('csvImport.encoding')}>
               <SelectField
                 label={t('csvImport.encoding')}
                 value={settings.encoding}
@@ -104,10 +106,11 @@ export default function ColumnsStep(props: ColumnsStepProps) {
                   { value: 'windows-1252', label: 'Windows (Latin-1)' },
                 ]}
               />
-            </Field>
+            </FormRow>
           )}
-          <Field label={t('csvImport.skipRows')} hint={t('csvImport.skipRowsHint')}>
+          <FormRow label={t('csvImport.skipRows')} htmlFor="skipRows">
             <Input
+              id="skipRows"
               type="number"
               inputMode="numeric"
               min="0"
@@ -116,23 +119,28 @@ export default function ColumnsStep(props: ColumnsStepProps) {
               // Another header: the columns are guessed again from it.
               onChange={(e) => props.onSettings(guessSettings(table, settings.encoding, settings.delimiter, Math.max(0, Number(e.target.value) || 0)))}
             />
-          </Field>
+          </FormRow>
         </div>
       </FormSection>
+      <p className="-mt-3 px-4 text-xs text-muted-foreground">
+        {settings.accountMode === 'column' ? `${t('csvImport.accountColumnHint')} ` : ''}
+        {t('csvImport.skipRowsHint')}
+        {props.onEncoding ? ` ${t('csvImport.encodingHint')}` : ''}
+      </p>
 
-      <FormSection title={t('csvImport.columns')} contentClassName="grid gap-4 sm:grid-cols-2">
-        <Field label={t('csvImport.dateColumn')}>
+      <FormSection title={t('csvImport.columns')} contentClassName="px-0 py-0 divide-y divide-border/70">
+        <FormRow label={t('csvImport.dateColumn')}>
           <SelectField label={t('csvImport.dateColumn')} value={String(settings.dateColumn)} onChange={(v) => set({ dateColumn: Number(v) })} options={columns} />
-        </Field>
-        <Field label={t('csvImport.dateFormat')}>
+        </FormRow>
+        <FormRow label={t('csvImport.dateFormat')}>
           <SelectField
             label={t('csvImport.dateFormat')}
             value={settings.dateFormat}
             onChange={(v) => set({ dateFormat: v as CsvSettings['dateFormat'] })}
             options={DATE_FORMATS.map((format) => ({ value: format, label: format }))}
           />
-        </Field>
-        <Field label={t('csvImport.amountMode')}>
+        </FormRow>
+        <FormRow label={t('csvImport.amountMode')}>
           <SelectField
             label={t('csvImport.amountMode')}
             value={settings.amountMode}
@@ -142,8 +150,22 @@ export default function ColumnsStep(props: ColumnsStepProps) {
               { value: 'split', label: t('csvImport.amountSplit') },
             ]}
           />
-        </Field>
-        <Field label={t('csvImport.decimal')}>
+        </FormRow>
+        {settings.amountMode === 'single' ? (
+          <FormRow label={t('csvImport.amountColumn')}>
+            <SelectField label={t('csvImport.amountColumn')} value={String(settings.amountColumn)} onChange={(v) => set({ amountColumn: Number(v) })} options={columns} />
+          </FormRow>
+        ) : (
+          <>
+            <FormRow label={t('csvImport.debitColumn')}>
+              <SelectField label={t('csvImport.debitColumn')} value={String(settings.debitColumn)} onChange={(v) => set({ debitColumn: Number(v) })} options={columns} />
+            </FormRow>
+            <FormRow label={t('csvImport.creditColumn')}>
+              <SelectField label={t('csvImport.creditColumn')} value={String(settings.creditColumn)} onChange={(v) => set({ creditColumn: Number(v) })} options={columns} />
+            </FormRow>
+          </>
+        )}
+        <FormRow label={t('csvImport.decimal')}>
           <SelectField
             label={t('csvImport.decimal')}
             value={settings.decimal}
@@ -153,29 +175,14 @@ export default function ColumnsStep(props: ColumnsStepProps) {
               { value: '.', label: '1,234.56' },
             ]}
           />
-        </Field>
-        {settings.amountMode === 'single' ? (
-          <Field label={t('csvImport.amountColumn')}>
-            <SelectField label={t('csvImport.amountColumn')} value={String(settings.amountColumn)} onChange={(v) => set({ amountColumn: Number(v) })} options={columns} />
-          </Field>
-        ) : (
-          <>
-            <Field label={t('csvImport.debitColumn')}>
-              <SelectField label={t('csvImport.debitColumn')} value={String(settings.debitColumn)} onChange={(v) => set({ debitColumn: Number(v) })} options={columns} />
-            </Field>
-            <Field label={t('csvImport.creditColumn')}>
-              <SelectField label={t('csvImport.creditColumn')} value={String(settings.creditColumn)} onChange={(v) => set({ creditColumn: Number(v) })} options={columns} />
-            </Field>
-          </>
-        )}
-        <div className="flex items-end pb-2">
-          <div className="flex items-center gap-2.5">
-            <Checkbox id="invert" checked={settings.invert} onChange={(e) => set({ invert: e.target.checked })} />
-            <Label htmlFor="invert" className="font-normal">{t('csvImport.invert')}</Label>
+        </FormRow>
+        <FormRow label={t('csvImport.invert')} htmlFor="invert">
+          <div className="flex justify-end">
+            <Switch id="invert" checked={settings.invert} onCheckedChange={(invert) => set({ invert })} />
           </div>
-        </div>
-        <Field label={t('csvImport.descriptionColumns')} hint={t('csvImport.descriptionColumnsHint')} className="sm:col-span-2">
-          <div className="flex flex-wrap gap-1.5">
+        </FormRow>
+        <FormRow label={t('csvImport.descriptionColumns')} wide>
+          <div className="flex flex-wrap gap-1.5 py-1">
             {columns.map((column) => {
               const on = settings.descriptionColumns.includes(Number(column.value))
               return (
@@ -186,25 +193,27 @@ export default function ColumnsStep(props: ColumnsStepProps) {
                   onClick={() =>
                     set({ descriptionColumns: on ? settings.descriptionColumns.filter((c) => c !== Number(column.value)) : [...settings.descriptionColumns, Number(column.value)] })
                   }
-                  className={cn('rounded-md border px-2.5 py-1 text-xs', on ? 'border-primary bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent')}
+                  className={cn('rounded-full border px-3 py-1 text-xs', on ? 'border-primary bg-primary text-primary-foreground' : 'text-muted-foreground hover:bg-accent')}
                 >
                   {column.label}
                 </button>
               )
             })}
           </div>
-        </Field>
+        </FormRow>
         {optional(settings.counterpartyColumn, (counterpartyColumn) => set({ counterpartyColumn }), t('csvImport.counterpartyColumn'))}
         {optional(settings.categoryColumn, (categoryColumn) => set({ categoryColumn }), t('csvImport.categoryColumn'))}
         {optional(settings.tagsColumn, (tagsColumn) => set({ tagsColumn }), t('csvImport.tagsColumn'))}
         {optional(settings.notesColumn, (notesColumn) => set({ notesColumn }), t('csvImport.notesColumn'))}
       </FormSection>
+      <p className="-mt-3 px-4 text-xs text-muted-foreground">{t('csvImport.descriptionColumnsHint')}</p>
 
       <FormSection
         title={t('csvImport.sample')}
-        aside={<span className="text-sm font-normal text-muted-foreground">{t('csvImport.readCount', { valid: props.validCount, total: props.parsed.length })}</span>}
+        aside={<span className="shrink-0 text-xs text-muted-foreground">{t('csvImport.readCount', { valid: props.validCount, total: props.parsed.length })}</span>}
+        contentClassName="px-4 py-1"
       >
-        <div className="divide-y text-sm">
+        <div className="divide-y divide-border/70 text-sm">
           {props.parsed.slice(0, 6).map((row) => (
             <div key={row.line} className="flex items-center gap-3 py-2">
               <span className={cn('w-24 shrink-0 tabular-nums', row.date === null && 'text-destructive')}>{row.date ? formatShortDate(row.date) : t('csvImport.noDate')}</span>
@@ -213,18 +222,23 @@ export default function ColumnsStep(props: ColumnsStepProps) {
                 {row.description || <span className="text-muted-foreground">—</span>}
                 {row.category && <span className="text-muted-foreground"> · {row.category}</span>}
               </span>
-              <span className={cn('shrink-0 tabular-nums', row.amount === null ? 'text-destructive' : row.amount.startsWith('-') ? 'text-negative' : 'text-positive')}>
+              <span className={cn('shrink-0 tabular-nums', row.amount === null ? 'text-destructive' : !row.amount.startsWith('-') && 'text-positive', 'font-medium')}>
                 {row.amount !== null ? formatMoney(row.amount, props.symbol) : t('csvImport.noAmount')}
               </span>
             </div>
           ))}
         </div>
-        <div className="mt-4 grid gap-3 border-t pt-4 sm:grid-cols-[auto_minmax(0,1fr)] sm:items-center">
-          <div className="flex items-center gap-2.5">
-            <Checkbox id="savePreset" checked={props.savePreset} onChange={(e) => props.onSavePreset(e.target.checked)} />
-            <Label htmlFor="savePreset" className="font-normal">{t(props.preset ? 'csvImport.updatePreset' : 'csvImport.savePreset')}</Label>
-          </div>
-          {props.savePreset && <Input aria-label={t('csvImport.presetName')} value={props.presetName} maxLength={100} onChange={(e) => props.onPresetName(e.target.value)} />}
+        <div className="-mx-4 mt-1 divide-y divide-border/70 border-t border-border/70">
+          <FormRow label={t(props.preset ? 'csvImport.updatePreset' : 'csvImport.savePreset')} htmlFor="savePreset">
+            <div className="flex justify-end">
+              <Switch id="savePreset" checked={props.savePreset} onCheckedChange={props.onSavePreset} />
+            </div>
+          </FormRow>
+          {props.savePreset && (
+            <FormRow label={t('csvImport.presetName')} htmlFor="presetName">
+              <Input id="presetName" value={props.presetName} maxLength={100} onChange={(e) => props.onPresetName(e.target.value)} />
+            </FormRow>
+          )}
         </div>
       </FormSection>
     </>

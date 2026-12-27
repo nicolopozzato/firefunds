@@ -39,11 +39,11 @@ function DropZone({ onFile }: { onFile: (file: File | undefined) => void }) {
       onDragLeave={() => setOver(false)}
       onDrop={drop}
       className={cn(
-        'surface flex cursor-pointer flex-col items-center gap-3 border-dashed px-6 py-14 text-center transition-colors',
+        'list-group flex cursor-pointer flex-col items-center gap-3 border-2 border-dashed border-border px-6 py-14 text-center transition-colors',
         over ? 'border-primary bg-primary/5' : 'hover:bg-accent/40'
       )}
     >
-      <span className="flex h-12 w-12 items-center justify-center rounded-full bg-primary/10 text-primary">
+      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-muted text-foreground">
         <FileUp className="h-6 w-6" />
       </span>
       <span className="font-medium">{t('csvImport.drop')}</span>
@@ -77,8 +77,8 @@ function ImportHistory() {
 
   if (!batches || batches.length === 0) return null
   return (
-    <FormSection title={t('csvImport.history')}>
-      <ul className="divide-y text-sm">
+    <FormSection title={t('csvImport.history')} contentClassName="px-4 py-1">
+      <ul className="divide-y divide-border/70 text-sm">
         {batches.map((batch) => (
           <li key={batch.id} className="flex items-center gap-3 py-2.5">
             <div className="min-w-0 flex-1">

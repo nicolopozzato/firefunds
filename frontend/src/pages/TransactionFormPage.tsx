@@ -1,10 +1,9 @@
+import NumberInput from '@/components/NumberInput'
 import { useMemo, useRef, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { ArrowUpCircle, ArrowDownCircle, Repeat } from 'lucide-react'
-import PageHeader from '@/components/PageHeader'
-import FormSection from '@/components/FormSection'
+import { ArrowUpCircle, ArrowDownCircle, ChevronDown, Repeat } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -12,7 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { Textarea } from '@/components/ui/textarea'
 import { Checkbox } from '@/components/ui/checkbox'
 import Field from '@/components/Field'
-import ChoiceCards, { type ChoiceCardOption } from '@/components/ChoiceCards'
+import { type ChoiceCardOption } from '@/components/ChoiceCards'
 import FormSkeleton from '@/components/FormSkeleton'
 import Combobox from '@/components/Combobox'
 import DescriptionField from '@/components/DescriptionField'
@@ -25,10 +24,14 @@ import { useCurrencies, useCurrencyOptions } from '@/hooks/use-currencies'
 import { useFormFill } from '@/hooks/use-form-fill'
 import { useAuth } from '@/contexts/AuthContext'
 import { handleApiError } from '@/lib/error-handler'
-import { currencySymbolFor, deviceTimezone, formatAccountBalance, fromDatetimeLocal, nowAsDatetimeLocal, numberFormatter, toDatetimeLocal } from '@/lib/utils'
+import { cn, currencySymbolFor, deviceTimezone, formatAccountBalance, fromDatetimeLocal, nowAsDatetimeLocal, numberFormatter, toDatetimeLocal } from '@/lib/utils'
 import type { AccountType } from '@/types/account'
 import type { Transaction } from '@/types/transaction'
+import FormShortcuts from '@/components/FormShortcuts'
+import { MOD_KEY } from '@/lib/keyboard'
 import FormActions from '@/components/FormActions'
+import FormRow, { FormRowGroup } from '@/components/FormRow'
+import SegmentedControl from '@/components/ui/segmented-control'
 
 type TransactionType = 'withdrawal' | 'deposit' | 'transfer'
 
@@ -48,6 +51,13 @@ function defaultAccountSides(type: TransactionType, accountId: string | null): {
  * The side that may be left empty, saved as no account: a withdrawal's
  * destination (money handed out, e.g. a gift) or a deposit's source.
  */
+/** The amount's colour on phones, by kind: as in the lists. */
+const KIND_TONE: Record<TransactionType, string> = {
+  withdrawal: 'text-foreground',
+  deposit: 'text-positive',
+  transfer: 'text-info',
+}
+
 const OPTIONAL_SIDE: Partial<Record<TransactionType, 'source' | 'destination'>> = {
   withdrawal: 'destination',
   deposit: 'source',
@@ -136,6 +146,8 @@ export default function TransactionFormPage() {
   const [categoryId, setCategoryId] = useState('')
   const [selectedTagIds, setSelectedTagIds] = useState<string[]>([])
   const [notes, setNotes] = useState('')
+  // Phones: tags, notes and another currency wait behind one row, open when any is set.
+  const [extrasOpened, setShowExtras] = useState(false)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [isFormPopulated, setIsFormPopulated] = useState(false)
   /** Set by "Save and add another": after saving, the form starts again instead of leaving. */
@@ -368,222 +380,241 @@ export default function TransactionFormPage() {
 
   if ((isEditing || isCloning) && (!isFormPopulated || isReferenceDataLoading)) {
     return (
-      <div className="max-w-5xl space-y-6">
-        <PageHeader title={t(isEditing ? 'transactionForm.editTitle' : 'transactionForm.title')} />
-        <div className="space-y-6 lg:w-2/3 lg:pr-4">
-          <div className="grid grid-cols-3 gap-2 sm:gap-3">
-            {[0, 1, 2].map((i) => (
-              <Skeleton key={i} className="h-[62px] rounded-xl" />
-            ))}
-          </div>
-          <FormSkeleton fieldCount={4} />
-        </div>
+      <div className="mx-auto max-w-xl space-y-5">
+        <h1 className="page-title">{t(isEditing ? 'transactionForm.editTitle' : 'transactionForm.title')}</h1>
+        <Skeleton className="h-10 w-full rounded-full" />
+        <Skeleton className="mx-auto h-14 w-48" />
+        <FormSkeleton fieldCount={4} />
       </div>
     )
   }
 
+  const destinationAmountLabel = (
+    <>
+      {t('transactionForm.destinationAmount')}
+      <span className="ml-1 font-normal text-muted-foreground">({currencySymbolFor(destinationCurrency ?? '')})</span>
+    </>
+  )
+  const destinationAmountHint =
+    transferRate !== null
+      ? t('transactionForm.transferRate', {
+          from: sourceCurrency,
+          rate: numberFormatter({ maximumFractionDigits: 6 }).format(transferRate),
+          to: destinationCurrency,
+        })
+      : t('transactionForm.destinationAmountHint', { from: sourceCurrency, to: destinationCurrency })
+  const destinationAmountField = (
+    <NumberInput
+      id="destinationAmount"
+      required
+      className="tabular-nums"
+      value={destinationAmount}
+      onValueChange={(value) => setDestinationAmount(value)}
+    />
+  )
+
+  const sourceField = (
+    <Combobox
+      options={sourceOptions}
+      value={sourceAccountId}
+      onChange={setSourceAccountId}
+      // An asset account needs a kind, a currency and an opening balance: made on the Accounts page.
+      onCreate={config.sourceType === 'asset' ? undefined : (name) => setSourceAccountId(toPendingId(name))}
+      // Phones: the row's label says what it is.
+      placeholder={t('transactionForm.choose')}
+      clearable={OPTIONAL_SIDE[transactionType] === 'source'}
+    />
+  )
+
+  const destinationField = (
+    <Combobox
+      options={destinationOptions}
+      value={destinationAccountId}
+      onChange={setDestinationAccountId}
+      onCreate={config.destinationType === 'asset' ? undefined : (name) => setDestinationAccountId(toPendingId(name))}
+      placeholder={t('transactionForm.choose')}
+      clearable={OPTIONAL_SIDE[transactionType] === 'destination'}
+    />
+  )
+
+  const categoryField = (
+    <Combobox
+      options={categoryOptions}
+      value={categoryId}
+      onChange={setCategoryId}
+      onCreate={(name) => setCategoryId(toPendingId(name))}
+      placeholder={t('transactionForm.choose')}
+      clearable
+    />
+  )
+
+  const tagsField = (
+    <TagsInput
+      options={tagOptions}
+      value={selectedTagIds}
+      onChange={setSelectedTagIds}
+      onCreate={(name) => setSelectedTagIds((current) => [...current, toPendingId(name)])}
+      placeholder={t('tagsInput.add')}
+    />
+  )
+
+  const foreignAmountFields = (
+    <>
+      <div className="flex items-start gap-2.5">
+        <Checkbox
+          id="hasForeignAmount"
+          className="mt-0.5"
+          checked={hasForeignAmount}
+          onChange={(e) => resetForeignAmount(e.target.checked)}
+        />
+        <Label htmlFor="hasForeignAmount" className="font-normal leading-snug">
+          {t(transactionType === 'deposit' ? 'transactionForm.hasForeignAmountDeposit' : 'transactionForm.hasForeignAmount')}
+        </Label>
+      </div>
+
+      {hasForeignAmount && (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-1">
+          <Field label={t('transactionForm.foreignCurrency')} htmlFor="foreignCurrency">
+            <Combobox
+              options={currencyOptions}
+              value={foreignCurrency}
+              onChange={setForeignCurrency}
+              placeholder={t('accountsCommon.selectCurrency')}
+            />
+          </Field>
+
+          <Field label={t('transactionForm.foreignAmount')} htmlFor="foreignAmount">
+            <NumberInput
+              id="foreignAmount"
+              className="tabular-nums"
+              value={foreignAmount}
+              onValueChange={(value) => setForeignAmount(value)}
+            />
+          </Field>
+        </div>
+      )}
+
+      {hasForeignAmount && (
+        <p className="text-xs text-muted-foreground">
+          {appliedRate !== null
+            ? t('transactionForm.appliedRate', {
+                foreign: foreignCurrency,
+                rate: numberFormatter({ maximumFractionDigits: 4 }).format(appliedRate),
+                currency: accountCurrency,
+              })
+            : t('transactionForm.foreignHint')}
+        </p>
+      )}
+    </>
+  )
+
+  const notesField = <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
+
+  const actions = (
+    <FormActions keys>
+      {/* Phones: three buttons don't fit; the back arrow at the top cancels anyway. */}
+      <Button type="button" variant="outline" onClick={handleCancel} className={!isEditing ? 'max-md:hidden' : undefined}>
+        {t('common.cancel')}
+      </Button>
+      {!isEditing && (
+        <Button type="submit" variant="outline" disabled={isSaveDisabled} onClick={() => (addAnotherRef.current = true)} data-form-key="save-new" title={t('formShortcuts.saveNewKeys', { mod: MOD_KEY })}>
+          {t('transactionForm.saveAndAddAnother')}
+        </Button>
+      )}
+      <Button type="submit" disabled={isSaveDisabled} onClick={() => (addAnotherRef.current = false)} data-form-key="save">
+        {t('common.save')}
+      </Button>
+    </FormActions>
+  )
+
+  const title = t(isEditing ? 'transactionForm.editTitle' : 'transactionForm.title')
+
+  // The kind, then the amount large in the middle with the day under it, then the rest as the rows
+  // of a list; tags, notes and another currency wait behind one row. Phones and desktop alike, the
+  // latter in a column of a phone's width.
+  const showExtras = extrasOpened || selectedTagIds.length > 0 || notes.trim() !== '' || hasForeignAmount
   return (
-    <div className="max-w-5xl space-y-6">
-      <PageHeader title={t(isEditing ? 'transactionForm.editTitle' : 'transactionForm.title')} />
+    <div className="mx-auto max-w-xl space-y-5">
+      <h1 className="page-title">{title}</h1>
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <FormShortcuts onCancel={handleCancel} focusId="amount" />
+        <SegmentedControl label={t('transactionForm.type')} options={typeOptions} value={transactionType} onChange={handleTypeChange} fill />
 
-      {/* Desktop: the kind, what, how much, between which accounts and its categories on the left, the
-          optional extras on the right, every field on the same two-column grid. Below that, one column. */}
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
-          <div className="space-y-6">
-            <ChoiceCards label={t('transactionForm.type')} options={typeOptions} value={transactionType} onChange={handleTypeChange} />
-
-            <FormSection title={t('transactionForm.sectionTransaction')} contentClassName="grid gap-4 sm:grid-cols-2">
-              {/* The amount first, large, in the account's currency. */}
-              <Field label={t('transactionForm.amount')} htmlFor="amount">
-                <div className="relative">
-                  <Input
-                    ref={amountRef}
-                    data-large
-                    className="h-12 pr-10 text-2xl font-semibold tabular-nums"
-                    id="amount"
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0.01"
-                    required
-                    placeholder="0,00"
-                    value={amount}
-                    onChange={(e) => setAmount(e.target.value)}
-                  />
-                  <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-base text-muted-foreground">
-                    {amountSymbol}
-                  </span>
-                </div>
-              </Field>
-
-              <Field
-                label={t('transactionForm.occurredAt')}
-                htmlFor="occurredAt"
-                labelAside={<QuickDates value={occurredAt} onChange={setOccurredAt} />}
-              >
-                <Input id="occurredAt" type="datetime-local" className="sm:h-12" required value={occurredAt} onChange={(e) => setOccurredAt(e.target.value)} />
-              </Field>
-
-              {isCurrencyTransfer && (
-                <Field
-                  label={
-                    <>
-                      {t('transactionForm.destinationAmount')}
-                      <span className="ml-1 font-normal text-muted-foreground">({currencySymbolFor(destinationCurrency ?? '')})</span>
-                    </>
-                  }
-                  htmlFor="destinationAmount"
-                  hint={
-                    transferRate !== null
-                      ? t('transactionForm.transferRate', {
-                          from: sourceCurrency,
-                          rate: numberFormatter({ maximumFractionDigits: 6 }).format(transferRate),
-                          to: destinationCurrency,
-                        })
-                      : t('transactionForm.destinationAmountHint', { from: sourceCurrency, to: destinationCurrency })
-                  }
-                >
-                  <Input
-                    id="destinationAmount"
-                    type="number"
-                    inputMode="decimal"
-                    step="0.01"
-                    min="0.01"
-                    required
-                    className="tabular-nums"
-                    value={destinationAmount}
-                    onChange={(e) => setDestinationAmount(e.target.value)}
-                  />
-                </Field>
-              )}
-
-              <Field label={t('transactionForm.descriptionField')} htmlFor="description" className="sm:col-span-2">
-                <DescriptionField id="description" required value={description} onChange={setDescription} onPick={isEditing ? undefined : copyFrom} />
-              </Field>
-
-              <Field label={sourceLabel}>
-                <Combobox
-                  options={sourceOptions}
-                  value={sourceAccountId}
-                  onChange={setSourceAccountId}
-                  // An asset account needs a kind, a currency and an opening balance: made on the Accounts page.
-                  onCreate={config.sourceType === 'asset' ? undefined : (name) => setSourceAccountId(toPendingId(name))}
-                  placeholder={t(config.sourceType === 'asset' ? 'transactionForm.selectAccount' : 'transactionForm.selectCounterparty')}
-                  clearable={OPTIONAL_SIDE[transactionType] === 'source'}
-                />
-              </Field>
-
-              <Field label={destinationLabel}>
-                <Combobox
-                  options={destinationOptions}
-                  value={destinationAccountId}
-                  onChange={setDestinationAccountId}
-                  onCreate={config.destinationType === 'asset' ? undefined : (name) => setDestinationAccountId(toPendingId(name))}
-                  placeholder={t(config.destinationType === 'asset' ? 'transactionForm.selectAccount' : 'transactionForm.selectCounterparty')}
-                  clearable={OPTIONAL_SIDE[transactionType] === 'destination'}
-                />
-              </Field>
-
-            </FormSection>
-
-            <FormSection title={t('transactionForm.sectionClassification')} optional contentClassName="grid gap-4 sm:grid-cols-2">
-              <Field label={t('transactionForm.category')}>
-                <Combobox
-                  options={categoryOptions}
-                  value={categoryId}
-                  onChange={setCategoryId}
-                  onCreate={(name) => setCategoryId(toPendingId(name))}
-                  placeholder={t('transactionForm.selectCategory')}
-                />
-              </Field>
-
-              <Field label={t('transactionForm.tags')}>
-                <TagsInput
-                  options={tagOptions}
-                  value={selectedTagIds}
-                  onChange={setSelectedTagIds}
-                  onCreate={(name) => setSelectedTagIds((current) => [...current, toPendingId(name)])}
-                  placeholder={t('tagsInput.add')}
-                />
-              </Field>
-            </FormSection>
+        <div className="flex flex-col items-center gap-2 py-2">
+          <label htmlFor="amount" className="sr-only">
+            {t('transactionForm.amount')}
+          </label>
+          <div className={cn('flex items-baseline justify-center gap-1.5', KIND_TONE[transactionType])}>
+            <NumberInput
+              ref={amountRef}
+              data-large
+              id="amount"
+              required
+              placeholder="0,00"
+              value={amount}
+              onValueChange={(value) => setAmount(value)}
+              // As wide as what is typed, so the symbol stays beside the figure.
+              style={{ width: `${Math.max(amount.length + 1, 4)}ch` }}
+              className="h-auto rounded-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 figure-xl min-w-0 max-w-[16rem] bg-transparent p-0 text-center text-[3rem] placeholder:text-muted-foreground/40 focus:outline-none"
+            />
+            <span className="font-display text-2xl font-semibold text-muted-foreground">{amountSymbol}</span>
           </div>
-
-          <div className="space-y-6">
-            {transactionType !== 'transfer' && (
-              <FormSection title={t('transactionForm.foreignCurrency')} optional contentClassName="space-y-4">
-                <div className="flex items-start gap-2.5">
-                  <Checkbox
-                    id="hasForeignAmount"
-                    className="mt-0.5"
-                    checked={hasForeignAmount}
-                    onChange={(e) => resetForeignAmount(e.target.checked)}
-                  />
-                  <Label htmlFor="hasForeignAmount" className="font-normal leading-snug">
-                    {t(transactionType === 'deposit' ? 'transactionForm.hasForeignAmountDeposit' : 'transactionForm.hasForeignAmount')}
-                  </Label>
-                </div>
-
-                {hasForeignAmount && (
-                  <div className="grid grid-cols-2 gap-4 lg:grid-cols-1">
-                    <Field label={t('transactionForm.foreignCurrency')} htmlFor="foreignCurrency">
-                      <Combobox
-                        options={currencyOptions}
-                        value={foreignCurrency}
-                        onChange={setForeignCurrency}
-                        placeholder={t('accountsCommon.selectCurrency')}
-                      />
-                    </Field>
-
-                    <Field label={t('transactionForm.foreignAmount')} htmlFor="foreignAmount">
-                      <Input
-                        id="foreignAmount"
-                        type="number"
-                        inputMode="decimal"
-                        step="0.01"
-                        className="tabular-nums"
-                        value={foreignAmount}
-                        onChange={(e) => setForeignAmount(e.target.value)}
-                      />
-                    </Field>
-                  </div>
-                )}
-
-                {hasForeignAmount && (
-                  <p className="text-xs text-muted-foreground">
-                    {appliedRate !== null
-                      ? t('transactionForm.appliedRate', {
-                          foreign: foreignCurrency,
-                          rate: numberFormatter({ maximumFractionDigits: 4 }).format(appliedRate),
-                          currency: accountCurrency,
-                        })
-                      : t('transactionForm.foreignHint')}
-                  </p>
-                )}
-              </FormSection>
-            )}
-
-            <FormSection title={<label htmlFor="notes">{t('classificationCommon.notes')}</label>} optional>
-              <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </FormSection>
+          <div className="flex items-center gap-2">
+            <QuickDates value={occurredAt} onChange={setOccurredAt} />
+            <Input
+              id="occurredAt"
+              type="datetime-local"
+              aria-label={t('transactionForm.occurredAt')}
+              required
+              value={occurredAt}
+              onChange={(e) => setOccurredAt(e.target.value)}
+              className="h-9 w-auto rounded-full border-0 bg-muted px-3 text-sm"
+            />
           </div>
         </div>
 
-        <FormActions>
-          {/* Phones: three buttons don't fit; the back arrow at the top cancels anyway. */}
-          <Button type="button" variant="outline" onClick={handleCancel} className={!isEditing ? 'max-md:hidden' : undefined}>
-            {t('common.cancel')}
-          </Button>
-          {!isEditing && (
-            <Button type="submit" variant="outline" disabled={isSaveDisabled} onClick={() => (addAnotherRef.current = true)}>
-              {t('transactionForm.saveAndAddAnother')}
-            </Button>
+        <FormRowGroup>
+          <FormRow wide>
+            <DescriptionField
+              id="description"
+              required
+              placeholder={t('transactionForm.descriptionField')}
+              value={description}
+              onChange={setDescription}
+              onPick={isEditing ? undefined : copyFrom}
+            />
+          </FormRow>
+          <FormRow label={sourceLabel}>{sourceField}</FormRow>
+          <FormRow label={destinationLabel}>{destinationField}</FormRow>
+          {isCurrencyTransfer && (
+            <FormRow label={destinationAmountLabel} htmlFor="destinationAmount">
+              {destinationAmountField}
+            </FormRow>
           )}
-          <Button type="submit" disabled={isSaveDisabled} onClick={() => (addAnotherRef.current = false)}>
-            {t('common.save')}
-          </Button>
-        </FormActions>
+          <FormRow label={t('transactionForm.category')}>{categoryField}</FormRow>
+        </FormRowGroup>
+        {isCurrencyTransfer && <p className="-mt-3 px-1 text-xs text-muted-foreground">{destinationAmountHint}</p>}
+
+        {showExtras ? (
+          <div className="list-group space-y-5 p-4">
+            <Field label={t('transactionForm.tags')}>{tagsField}</Field>
+            <Field label={t('classificationCommon.notes')} htmlFor="notes">
+              {notesField}
+            </Field>
+            {transactionType !== 'transfer' && <div className="space-y-4">{foreignAmountFields}</div>}
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => setShowExtras(true)}
+            className="list-group flex min-h-14 w-full items-center justify-between gap-3 px-4 text-left text-[0.9375rem] text-muted-foreground"
+          >
+            <span>{t(transactionType === 'transfer' ? 'transactionForm.extrasTransfer' : 'transactionForm.extras')}</span>
+            <ChevronDown className="h-4 w-4" />
+          </button>
+        )}
+
+        {actions}
       </form>
     </div>
   )

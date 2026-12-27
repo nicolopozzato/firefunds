@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Hero from '@/components/Hero'
 import { cn, formatPercent } from '@/lib/utils'
 
 /**
@@ -30,12 +31,34 @@ export function TooltipLine({ color, label, value, muted }: { color?: string; la
 /** A report section: a card with a title and, on the right, its options or legend. */
 export function ReportCard({ title, actions, children, className }: { title: string; actions?: ReactNode; children: ReactNode; className?: string }) {
   return (
-    <section className={cn('min-w-0 surface p-4 sm:p-5', className)}>
+    <section className={cn('min-w-0 list-group p-4 sm:p-5', className)}>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <h3 className="section-title">{title}</h3>
         {actions}
       </div>
       {children}
     </section>
+  )
+}
+
+/** A report's summary: its one figure large, the others as rows beside it (under it on phones). */
+export function ReportSummary({ label, value, detail, children }: { label: string; value: ReactNode; detail?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="grid grid-cols-1 gap-5 lg:grid-cols-2 lg:items-start">
+      <Hero label={label} value={value} detail={detail} />
+      <dl className="list-group divide-y divide-border/70">{children}</dl>
+    </div>
+  )
+}
+
+export function SummaryRow({ label, value, detail }: { label: string; value: ReactNode; detail?: ReactNode }) {
+  return (
+    <div className="flex min-h-14 items-center justify-between gap-4 px-4 py-2.5">
+      <dt className="text-[0.9375rem] text-muted-foreground">{label}</dt>
+      <dd className="min-w-0 text-right">
+        <div className="text-[0.9375rem] font-semibold tabular-nums">{value}</div>
+        {detail && <div className="text-xs tabular-nums text-muted-foreground">{detail}</div>}
+      </dd>
+    </div>
   )
 }

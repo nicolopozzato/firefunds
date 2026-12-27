@@ -21,6 +21,8 @@ interface MonthlyLineChartProps {
   emptyLabel: string
   tooltip: (index: number) => ReactNode
   height?: number
+  /** A point tapped or clicked: opens its detail. */
+  onSelect?: (index: number) => void
 }
 
 /**
@@ -28,7 +30,7 @@ interface MonthlyLineChartProps {
  * last year's; or over any run of periods (the cash flow's days, weeks,
  * months), where dots are left out once the points get dense.
  */
-export default function MonthlyLineChart({ labels, series, currency, emptyLabel, tooltip, height = 280 }: MonthlyLineChartProps) {
+export default function MonthlyLineChart({ labels, series, currency, emptyLabel, tooltip, height = 280, onSelect }: MonthlyLineChartProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const chartTouch = useChartTouch(() => setHoveredIndex(null))
   const [containerRef, width] = useContainerWidth<HTMLDivElement>(720)
@@ -64,12 +66,12 @@ export default function MonthlyLineChart({ labels, series, currency, emptyLabel,
   const dots = chart ? chart.slot >= 12 : true
 
   return (
-    <div ref={containerRef} className="relative" style={{ height }}>
+    <div ref={containerRef} className="relative w-full min-w-0" style={{ height }}>
       {!chart ? (
         <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{emptyLabel}</div>
       ) : (
         <>
-          <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" {...chartTouch}>
+          <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" className="block" {...chartTouch}>
             {chart.ticks.map((tick, tickIndex) => (
               <g key={tick}>
                 <line x1={chart.left} x2={width - PADDING.right} y1={chart.yFor(tick)} y2={chart.yFor(tick)} stroke="hsl(var(--border))" strokeWidth={1} strokeDasharray="3 3" />
@@ -117,6 +119,8 @@ export default function MonthlyLineChart({ labels, series, currency, emptyLabel,
                 width={chart.slot}
                 height={height}
                 fill="transparent"
+                className={onSelect ? 'cursor-pointer' : undefined}
+                onClick={onSelect ? () => onSelect(index) : undefined}
                 onPointerEnter={() => setHoveredIndex(index)}
                 onPointerLeave={onMouseLeave(() => setHoveredIndex((current) => (current === index ? null : current)))}
               />

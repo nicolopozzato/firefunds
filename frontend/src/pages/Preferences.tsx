@@ -1,3 +1,7 @@
+import NumberInput from '@/components/NumberInput'
+import { ArrowRightLeft, Bell, Clock, DatabaseBackup, House, Server, SlidersHorizontal, Smartphone, UserRound, Users, type LucideIcon } from 'lucide-react'
+import SettingsList from '@/components/SettingsList'
+import { useIsMobile } from '@/hooks/use-media-query'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
@@ -5,8 +9,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import PageHeader from '@/components/PageHeader'
 import SettingRow from '@/components/SettingRow'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import SettingsSection from '@/components/SettingsSection'
 import { Switch } from '@/components/ui/switch'
 import SegmentedControl from '@/components/ui/segmented-control'
 import {
@@ -67,15 +70,9 @@ function listTimezones(): string[] {
 
 function SettingsCard({ title, description, children }: { title: string; description?: string; children: ReactNode }) {
   return (
-    <Card>
-      <CardHeader className="pb-2 sm:pb-2">
-        <CardTitle>{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-      </CardHeader>
-      <CardContent>
-        <div className="divide-y">{children}</div>
-      </CardContent>
-    </Card>
+    <SettingsSection title={title} description={description}>
+      <div className="divide-y divide-border/70">{children}</div>
+    </SettingsSection>
   )
 }
 
@@ -129,7 +126,7 @@ function GeneralPreferences({ user }: { user: User }) {
   return (
     <div className="space-y-4 md:space-y-6">
       <SettingsCard title={t('preferences.regional')}>
-        <SettingRow label={t('preferences.language')} wide>
+        <SettingRow label={t('preferences.language')}>
           <Select value={shown.locale} onValueChange={(locale) => void save({ locale })}>
             <SelectTrigger>
               <SelectValue />
@@ -144,7 +141,7 @@ function GeneralPreferences({ user }: { user: User }) {
           </Select>
         </SettingRow>
 
-        <SettingRow label={t('preferences.timezone')} hint={t('preferences.timezoneHint')} wide>
+        <SettingRow label={t('preferences.timezone')} hint={t('preferences.timezoneHint')}>
           <Combobox
             options={timezoneOptions}
             value={shown.timezone}
@@ -153,7 +150,7 @@ function GeneralPreferences({ user }: { user: User }) {
           />
         </SettingRow>
 
-        <SettingRow label={t('preferences.numberFormat')} wide>
+        <SettingRow label={t('preferences.numberFormat')}>
           <Select value={shown.numberFormat} onValueChange={(value) => void save({ numberFormat: value as NumberFormat })}>
             <SelectTrigger>
               <SelectValue />
@@ -168,7 +165,7 @@ function GeneralPreferences({ user }: { user: User }) {
           </Select>
         </SettingRow>
 
-        <SettingRow label={t('preferences.currency')} hint={t('preferences.currencyHint')} wide>
+        <SettingRow label={t('preferences.currency')} hint={t('preferences.currencyHint')}>
           <Combobox
             options={currencyOptions}
             value={shown.currency}
@@ -209,7 +206,7 @@ function GeneralPreferences({ user }: { user: User }) {
       </SettingsCard>
 
       <SettingsCard title={t('preferences.behaviour')}>
-        <SettingRow label={t('preferences.startPage')} wide>
+        <SettingRow label={t('preferences.startPage')}>
           <Select value={shown.startPage} onValueChange={(value) => void save({ startPage: value as StartPage })}>
             <SelectTrigger>
               <SelectValue />
@@ -224,7 +221,7 @@ function GeneralPreferences({ user }: { user: User }) {
           </Select>
         </SettingRow>
 
-        <SettingRow label={t('preferences.startPeriod')} wide>
+        <SettingRow label={t('preferences.startPeriod')}>
           <Select value={shown.startPeriod} onValueChange={(value) => void save({ startPeriod: value as StartPeriod })}>
             <SelectTrigger>
               <SelectValue />
@@ -239,7 +236,7 @@ function GeneralPreferences({ user }: { user: User }) {
           </Select>
         </SettingRow>
 
-        <SettingRow label={t('preferences.defaultAccount')} hint={t('preferences.defaultAccountHint')} wide>
+        <SettingRow label={t('preferences.defaultAccount')} hint={t('preferences.defaultAccountHint')}>
           <Select
             value={shown.defaultAccountId || NO_ACCOUNT}
             onValueChange={(value) => void save({ defaultAccountId: value === NO_ACCOUNT ? '' : value })}
@@ -258,7 +255,7 @@ function GeneralPreferences({ user }: { user: User }) {
           </Select>
         </SettingRow>
 
-        <SettingRow label={t('preferences.pageSize')} wide>
+        <SettingRow label={t('preferences.pageSize')}>
           <Select value={String(shown.pageSize)} onValueChange={(value) => void save({ pageSize: Number(value) }, { affectsData: true })}>
             <SelectTrigger>
               <SelectValue />
@@ -276,16 +273,11 @@ function GeneralPreferences({ user }: { user: User }) {
 
       <SettingsCard title={t('preferences.investments')}>
         <SettingRow label={t('preferences.capitalGainsTaxRate')} hint={t('preferences.capitalGainsTaxRateHint')} htmlFor="capitalGainsTaxRate">
-          <Input
+          <NumberInput
             id="capitalGainsTaxRate"
-            type="number"
-            inputMode="decimal"
-            step="0.01"
-            min="0"
-            max="100"
             className="w-24 text-right"
             value={taxRate}
-            onChange={(e) => setTaxRate(e.target.value)}
+            onValueChange={(value) => setTaxRate(value)}
             onBlur={saveTaxRate}
             onKeyDown={(e) => {
               if (e.key === 'Enter') e.currentTarget.blur()
@@ -299,9 +291,41 @@ function GeneralPreferences({ user }: { user: User }) {
 
 type PreferencesTab = 'general' | 'dashboard' | 'notifications' | 'connections' | 'rates' | 'account'
 
+const TAB_ICONS: Record<PreferencesTab, LucideIcon> = {
+  general: SlidersHorizontal,
+  dashboard: House,
+  notifications: Bell,
+  connections: Smartphone,
+  rates: ArrowRightLeft,
+  account: UserRound,
+}
+
+/** Phones: every section of the settings, then the server's pages for an administrator. */
+function SettingsIndex({ tabs, isAdmin }: { tabs: { value: PreferencesTab; label: string }[]; isAdmin: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <div className="space-y-6">
+      <PageHeader title={t('preferences.title')} />
+      <SettingsList entries={tabs.map((tab) => ({ label: tab.label, href: `/preferences?tab=${tab.value}`, icon: TAB_ICONS[tab.value] }))} />
+      {isAdmin && (
+        <SettingsList
+          title={t('admin.server')}
+          entries={[
+            { label: t('admin.settings.title'), href: '/admin/settings', icon: Server },
+            { label: t('admin.backups.title'), href: '/admin/backups', icon: DatabaseBackup },
+            { label: t('admin.tasks.title'), href: '/admin/tasks', icon: Clock },
+            { label: t('admin.users.title'), href: '/admin/users', icon: Users },
+          ]}
+        />
+      )}
+    </div>
+  )
+}
+
 export default function Preferences() {
   const { t } = useTranslation()
   const { user } = useAuth()
+  const isMobile = useIsMobile()
   const [searchParams, setSearchParams] = useSearchParams()
   // Exchange rates only exist for someone with more than one currency: the tab is there only then.
   const { data: rates } = useExchangeRatesOverview()
@@ -325,16 +349,21 @@ export default function Preferences() {
     { value: 'account', label: t('preferences.account') },
   ]
 
+  // Phones: the sections as a list, like a phone's settings; each opens on its own.
+  if (isMobile && !requested) {
+    return <SettingsIndex tabs={tabs} isAdmin={!!user?.isAdmin} />
+  }
+
   return (
     <div className="space-y-6">
-      <PageHeader title={t('preferences.title')} />
+      <PageHeader title={isMobile ? tabs.find((one) => one.value === tab)?.label ?? t('preferences.title') : t('preferences.title')} />
 
-      <SegmentedControl
+      {!isMobile && <SegmentedControl
         label={t('preferences.title')}
         options={tabs}
         value={tab}
         onChange={(value) => setSearchParams(value === 'general' ? {} : { tab: value }, { replace: true })}
-      />
+      />}
 
       {/* Settings read best in a column: not stretched across a wide screen. The rates have a table: full width. */}
       {tab === 'rates' ? (

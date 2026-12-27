@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
-import { MoreHorizontal, Pencil, Trash2, Plus } from 'lucide-react'
+import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import Pagination from '@/components/Pagination'
 import TableSkeleton from '@/components/TableSkeleton'
@@ -24,11 +24,12 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useClassificationDeletionPreview, useClassificationList, useDeleteClassification } from '@/hooks/use-classification'
 import { handleApiError } from '@/lib/error-handler'
+import { formatDateTime } from '@/lib/utils'
 import type { ClassificationResource } from '@/lib/classification-api'
 import type { Classification } from '@/types/classification'
 import EmptyValue from '@/components/EmptyValue'
 import DateWithTime from '@/components/DateWithTime'
-import { MobileListCard, MobileListSkeleton } from '@/components/MobileList'
+import { MobileListCard, MobileListRow, MobileListSkeleton } from '@/components/MobileList'
 import { useIsMobile } from '@/hooks/use-media-query'
 import { useKeepPageInRange, useListPage } from '@/hooks/use-list-page'
 import EmptyState from '@/components/EmptyState'
@@ -99,16 +100,6 @@ export default function ClassificationTable({
       <PageHeader
         title={title}
         description={description}
-        actions={
-          // Phones add a category from the bottom bar's "+" (tags aren't in it).
-          <Button
-            onClick={() => navigate(`${basePath}/new`)}
-            className={resource === 'categories' ? 'hidden md:inline-flex' : undefined}
-          >
-            <Plus className="mr-2 h-4 w-4" />
-            {t('classificationCommon.add')}
-          </Button>
-        }
       />
 
       {loadError ? (
@@ -123,14 +114,15 @@ export default function ClassificationTable({
         ) : (
           <div className="space-y-4">
             <MobileListCard>
+              {/* Edit and delete are on the item's page, as for every other list. */}
               {items.map((item) => (
-                <div key={item.id} className="flex items-center gap-2 py-1 pl-4 pr-2">
-                  <button type="button" className="min-w-0 flex-1 py-2 text-left" onClick={() => navigate(`${basePath}/${item.id}`)}>
-                    <span className="block truncate font-medium">{item.name}</span>
-                    {item.notes && <span className="block truncate text-xs text-muted-foreground">{item.notes}</span>}
-                  </button>
-                  {actionsMenu(item)}
-                </div>
+                <MobileListRow
+                  key={item.id}
+                  onClick={() => navigate(`${basePath}/${item.id}`)}
+                  title={item.name}
+                  subtitle={item.lastTransactionAt ? t('classificationCommon.lastUsed', { date: formatDateTime(item.lastTransactionAt) }) : item.notes || undefined}
+                  chevron
+                />
               ))}
             </MobileListCard>
             {data && data.total > data.pageSize && (

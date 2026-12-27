@@ -1,3 +1,4 @@
+import { usePagedQuery } from '@/hooks/use-paged-query'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { recurringApi } from '@/lib/recurring-api'
 import { transactionsApi } from '@/lib/transactions-api'
@@ -32,12 +33,13 @@ export function useRecurringAuditLog(id: string) {
 }
 
 /** What a recurrence created, newest first. */
-export function useRecurringTransactionHistory(id: string, page: number) {
-  return useQuery({
-    queryKey: ['transactions', 'by-recurring', id, page],
-    queryFn: () => transactionsApi.listByRecurring(id, page),
+export function useRecurringTransactionHistory(id: string, page: number, accumulate = false) {
+  return usePagedQuery({
+    queryKey: ['transactions', 'by-recurring', id],
+    fetchPage: (number) => transactionsApi.listByRecurring(id, number),
+    page,
+    accumulate,
     enabled: !!id,
-    placeholderData: (previousData) => previousData,
   })
 }
 

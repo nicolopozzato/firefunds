@@ -1,3 +1,4 @@
+import NumberInput from '@/components/NumberInput'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Scissors, X } from 'lucide-react'
@@ -102,11 +103,11 @@ export default function ReviewStep({ rows, onRows, lists, newAccounts, showOwn, 
 
   return (
     <>
-      <div className="surface flex flex-wrap items-center gap-x-5 gap-y-1.5 px-4 py-3 text-sm">
+      <div className="list-group flex flex-wrap items-center gap-x-5 gap-y-1.5 px-4 py-3 text-sm">
         <span className="font-medium">{t('csvImport.selected', { count: included.length, total: rows.length })}</span>
-        <span className="text-negative">{t('csvImport.countWithdrawals', { count: counts.withdrawal })}</span>
+        <span>{t('csvImport.countWithdrawals', { count: counts.withdrawal })}</span>
         <span className="text-positive">{t('csvImport.countDeposits', { count: counts.deposit })}</span>
-        <span className="text-info">{t('csvImport.countTransfers', { count: counts.transfer })}</span>
+        <span className="text-muted-foreground">{t('csvImport.countTransfers', { count: counts.transfer })}</span>
         <span className="ml-auto flex gap-3">
           <button type="button" className="text-primary hover:text-primary/80" onClick={() => onRows((list) => list.map((row) => ({ ...row, include: true })))}>
             {t('csvImport.all')}
@@ -163,9 +164,9 @@ export default function ReviewStep({ rows, onRows, lists, newAccounts, showOwn, 
       </div>
 
       {visible.length === 0 ? (
-        <p className="surface px-4 py-8 text-center text-sm text-muted-foreground">{t('csvImport.nothingHere')}</p>
+        <p className="list-group px-4 py-8 text-center text-sm text-muted-foreground">{t('csvImport.nothingHere')}</p>
       ) : (
-        <div className="surface divide-y">
+        <div className="list-group divide-y">
           {visible.slice(current * PAGE, (current + 1) * PAGE).map(({ row, index }) => {
             const out = row.item.amount.startsWith('-')
             const symbol = symbolFor(row.own)
@@ -176,15 +177,11 @@ export default function ReviewStep({ rows, onRows, lists, newAccounts, showOwn, 
               <div className="space-y-0.5">
                 <div className="flex items-center gap-1">
                   <div className="relative min-w-0 flex-1">
-                    <Input
-                      type="number"
-                      inputMode="decimal"
-                      step="0.01"
-                      min="0.01"
+                    <NumberInput
                       aria-label={t('transactionForm.amount')}
-                      className={cn('h-9 pr-6 text-right tabular-nums', out ? 'text-negative' : 'text-positive')}
+                      className={cn('h-9 pr-6 text-right tabular-nums', !out && 'text-positive')}
                       value={row.amount}
-                      onChange={(e) => update(index, { amount: e.target.value })}
+                      onValueChange={(value) => update(index, { amount: value })}
                     />
                     <span className="pointer-events-none absolute inset-y-0 right-2 flex items-center text-xs text-muted-foreground">{symbol}</span>
                   </div>

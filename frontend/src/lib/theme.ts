@@ -1,8 +1,9 @@
 /**
  * Theme: light and dark mode, applied as the CSS variables Tailwind's tokens
- * read (bg-background, text-positive…). One accent colour (blue) for
- * everyone. Light mode is a soft grey page with white cards; dark mode is
- * "graphite": near-black neutral surfaces.
+ * read (bg-background, text-positive…). "Ink and paper" (mobile redesign,
+ * 2026-12): the accent is the text colour, colour only where it means
+ * something. Light mode is a warm off-white page with white cards; dark mode
+ * is "graphite": near-black neutral surfaces.
  */
 
 export type ThemeMode = 'light' | 'dark'
@@ -40,49 +41,51 @@ export interface SurfaceColors {
 }
 
 const SURFACES: Record<ThemeMode, SurfaceColors> = {
-  // Neutral greys with a hint of blue-violet (zinc), not shadcn's slate:
-  // the page a step darker than the cards, so cards stand out without shadows.
+  // "Ink and paper": a warm off-white page with white cards, near-black text;
+  // the accent is the ink itself (buttons, the active tab), colour is kept
+  // for what has a meaning (SEMANTIC).
   light: {
-    background: '240 7% 97%',
-    foreground: '240 10% 9%',
+    background: '45 18% 96%',
+    foreground: '240 8% 9%',
     card: '0 0% 100%',
-    cardForeground: '240 10% 9%',
+    cardForeground: '240 8% 9%',
     popover: '0 0% 100%',
-    popoverForeground: '240 10% 9%',
-    primary: '221 83% 53%',
+    popoverForeground: '240 8% 9%',
+    primary: '240 8% 9%',
     primaryForeground: '0 0% 100%',
-    secondary: '240 6% 94%',
-    secondaryForeground: '240 10% 9%',
-    muted: '240 6% 95%',
-    mutedForeground: '240 4% 43%',
-    accent: '240 6% 94%',
-    accentForeground: '240 10% 9%',
-    destructive: '0 72% 51%',
+    secondary: '48 12% 92%',
+    secondaryForeground: '240 8% 9%',
+    muted: '48 12% 92%',
+    mutedForeground: '48 2% 41%',
+    accent: '48 8% 88%',
+    accentForeground: '240 8% 9%',
+    destructive: '4 63% 48%',
     destructiveForeground: '0 0% 100%',
-    border: '240 6% 90%',
-    input: '240 6% 86%',
-    ring: '221 83% 53%',
+    border: '45 13% 88%',
+    input: '45 9% 82%',
+    ring: '240 8% 9%',
   },
+  // Graphite: near-black neutral surfaces, the ink turned light.
   dark: {
     background: '240 8% 5%',
     foreground: '240 6% 93%',
-    card: '240 7% 8%',
+    card: '240 6% 9%',
     cardForeground: '240 6% 93%',
-    popover: '240 6% 10%',
+    popover: '240 7% 12%',
     popoverForeground: '240 6% 93%',
-    primary: '217 91% 60%',
-    primaryForeground: '0 0% 100%',
-    secondary: '240 5% 15%',
+    primary: '240 6% 93%',
+    primaryForeground: '240 8% 5%',
+    secondary: '240 6% 13%',
     secondaryForeground: '240 6% 93%',
-    muted: '240 5% 14%',
-    mutedForeground: '240 5% 62%',
-    accent: '240 5% 16%',
+    muted: '240 6% 13%',
+    mutedForeground: '240 4% 62%',
+    accent: '240 6% 16%',
     accentForeground: '240 6% 93%',
     destructive: '0 70% 52%',
     destructiveForeground: '0 0% 98%',
-    border: '240 5% 17%',
-    input: '240 5% 21%',
-    ring: '217 91% 60%',
+    border: '240 6% 16%',
+    input: '240 6% 21%',
+    ring: '240 6% 93%',
   },
 }
 
@@ -111,10 +114,10 @@ interface SemanticColors {
 
 const SEMANTIC: Record<ThemeMode, SemanticColors> = {
   light: {
-    positive: '142.1 76.2% 36.3%',
-    negative: '0 72.2% 50.6%',
-    info: '221.2 83.2% 53.3%',
-    invest: '262.1 83.3% 57.8%',
+    positive: '149 70% 30%',
+    negative: '4 63% 48%',
+    info: '222 71% 49%',
+    invest: '260 57% 51%',
     warning: '32.1 94.6% 43.7%',
     series1: '212.8 67.7% 50.2%',
     series2: '17 82.1% 56.3%',
@@ -126,21 +129,22 @@ const SEMANTIC: Record<ThemeMode, SemanticColors> = {
     series8: '0.4 73.5% 58.6%',
     seriesOther: '55 9.1% 74.1%',
   },
-  // Lighter and a little less saturated: bright colours vibrate on near-black.
+  // Text colours lighter, bright ones vibrate on near-black; the series stepped for the dark
+  // surface (validated: lightness band, colour-blind separation, 3:1 against it).
   dark: {
-    positive: '142 60% 55%',
-    negative: '0 85% 68%',
-    info: '213 90% 66%',
-    invest: '258 85% 74%',
+    positive: '151 60% 60%',
+    negative: '7 100% 74%',
+    info: '220 100% 75%',
+    invest: '255 100% 81%',
     warning: '38 92% 58%',
-    series1: '213 80% 62%',
-    series2: '20 88% 62%',
-    series3: '158 62% 48%',
-    series4: '41 95% 56%',
-    series5: '337 72% 72%',
-    series6: '122 48% 50%',
-    series7: '250 72% 72%',
-    series8: '0 80% 66%',
+    series1: '211.3 83.8% 56.5%',
+    series2: '20.3 80.2% 52.4%',
+    series3: '168.6 100% 32.9%',
+    series4: '40.1 95.3% 42.2%',
+    series5: '335 72% 59.4%',
+    series6: '129.3 89% 35.7%',
+    series7: '249.8 76.5% 73.3%',
+    series8: '359.6 77.4% 65.3%',
     seriesOther: '240 5% 38%',
   },
 }
@@ -187,6 +191,8 @@ export function applyTheme(config: ThemeConfig): void {
   // The phone's status bar (installed app, Android) takes the page's background,
   // so it blends with the top bar in either mode.
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', hslTripletToHex(colors.background))
+  // iOS (app on the home screen) has no theme-color: a white bar with dark text, or a black one.
+  document.querySelector('meta[name="apple-mobile-web-app-status-bar-style"]')?.setAttribute('content', config.mode === 'dark' ? 'black' : 'default')
 
   if (config.mode !== currentMode) {
     currentMode = config.mode

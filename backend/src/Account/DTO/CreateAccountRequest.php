@@ -54,7 +54,7 @@ final readonly class CreateAccountRequest
         #[AdjustmentList]
         public ?array $adjustments = null,
 
-        #[Assert\Choice(choices: ['checking', 'investment'])]
+        #[Assert\Choice(choices: ['checking', 'investment', 'deposit'])]
         public ?string $assetKind = null,
     ) {
     }

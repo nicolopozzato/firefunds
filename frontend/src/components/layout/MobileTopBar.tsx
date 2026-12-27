@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { ChevronLeft, DollarSign, Search } from 'lucide-react'
+import { ChevronLeft, Search } from 'lucide-react'
+import Logo from '@/components/Logo'
 import { Button } from '@/components/ui/button'
 import TimeframeSelector from '@/components/TimeframeSelector'
 import SearchBox from './SearchBox'
@@ -29,7 +30,7 @@ export default function MobileTopBar() {
 
   return (
     // Over the page (Layout leaves room for it), so the content scrolls under the glass.
-    <header className="glass-bar glass-bar-top absolute inset-x-0 top-0 z-30 pt-[env(safe-area-inset-top)] md:hidden">
+    <header className="glass-bar glass-bar-top absolute inset-x-0 top-0 z-30 pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] md:hidden">
       {searching ? (
         <div className="flex h-14 items-center gap-2 px-3">
           <SearchBox className="w-auto min-w-0 flex-1" autoFocus onDone={() => setSearching(false)} />
@@ -40,9 +41,7 @@ export default function MobileTopBar() {
       ) : (
         <div className="flex h-14 items-center gap-1 px-2">
           {isTabPage(location.pathname) ? (
-            <div className="ml-2 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-              <DollarSign className="h-5 w-5" />
-            </div>
+            <Logo className="ml-2" />
           ) : (
             <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" onClick={goBack} aria-label={t('common.back')}>
               <ChevronLeft className="h-6 w-6" />

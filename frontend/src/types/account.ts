@@ -3,7 +3,7 @@ import type { DistributionEntry } from '@/types/transaction'
 export type AccountType = 'asset' | 'expense' | 'revenue'
 
 /** Set once at creation for asset accounts and never changed afterwards. */
-export type AssetAccountKind = 'checking' | 'investment'
+export type AssetAccountKind = 'checking' | 'investment' | 'deposit'
 
 /** Which accounts the list shows: by active state, and (asset accounts only) by kind. */
 export type AccountStatusFilter = 'all' | 'active' | 'inactive'
@@ -99,6 +99,8 @@ export interface UpdateAccountRequest {
   openingBalance?: string | null
   openingBalanceDate?: string | null
   adjustments?: AccountAdjustmentInput[]
+  /** A current account can become a deposit and back; ignored for an investment account. */
+  assetKind?: 'checking' | 'deposit'
 }
 
 export interface BalancePoint {

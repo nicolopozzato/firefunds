@@ -1,45 +1,12 @@
 import { Link } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Banknote, CalendarClock, ChevronRight, FileBarChart, FileUp, LogOut, Settings, ShieldCheck, ShoppingCart, Tag, Tags, Wallet, type LucideIcon } from 'lucide-react'
+import { Banknote, CalendarClock, ChevronRight, FileBarChart, FileUp, LogOut, Settings, ShoppingCart, Smartphone, Tag, Tags } from 'lucide-react'
+import SettingsList from '@/components/SettingsList'
 import { useAuth } from '@/contexts/AuthContext'
 import { getFullName } from '@/types/auth'
-import { cn } from '@/lib/utils'
 import { Avatar, AvatarFallback } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { UpdateRow } from '@/components/UpdateNotice'
-
-interface Entry {
-  label: string
-  href: string
-  icon: LucideIcon
-  /** Background and colour of the icon's square. */
-  tone: string
-}
-
-function Group({ title, entries }: { title?: string; entries: Entry[] }) {
-  return (
-    <section>
-      {title && (
-        <h2 className="group-label mb-1.5 px-1">{title}</h2>
-      )}
-      <div className="divide-y overflow-hidden surface">
-        {entries.map((entry) => (
-          <Link
-            key={entry.href}
-            to={entry.href}
-            className="flex items-center gap-3 px-4 py-3 text-sm font-medium transition-colors active:bg-accent"
-          >
-            <span className={cn('flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', entry.tone)}>
-              <entry.icon className="h-5 w-5" />
-            </span>
-            <span className="flex-1">{entry.label}</span>
-            <ChevronRight className="h-4 w-4 text-muted-foreground/60" />
-          </Link>
-        ))}
-      </div>
-    </section>
-  )
-}
 
 /**
  * The bottom bar's "More" tab on phones: everything the sidebar and the
@@ -57,9 +24,9 @@ export default function More() {
 
       <UpdateRow />
 
-      <Link to="/preferences?tab=account" className="flex items-center gap-4 surface p-4 transition-colors active:bg-accent">
+      <Link to="/preferences?tab=account" className="list-group flex items-center gap-4 p-4 transition-colors active:bg-accent">
         <Avatar className="h-12 w-12">
-          <AvatarFallback className="bg-gradient-to-br from-[hsl(var(--series-2))] to-[hsl(var(--series-5))] text-base text-white">{initials}</AvatarFallback>
+          <AvatarFallback className="bg-foreground/10 text-base font-semibold text-foreground">{initials}</AvatarFallback>
         </Avatar>
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
@@ -71,45 +38,36 @@ export default function More() {
         <ChevronRight className="h-4 w-4 text-muted-foreground/60" />
       </Link>
 
-      <Group
-        title={t('navigation.transactions')}
+      <SettingsList
+        title={t('more.analysis')}
+        entries={[{ label: t('navigation.reports'), href: '/reports', icon: FileBarChart }]}
+      />
+
+      <SettingsList
+        title={t('more.organise')}
         entries={[
-          { label: t('navigation.recurringTransactions'), href: '/transactions/recurring', icon: CalendarClock, tone: 'bg-info/10 text-info' },
-          { label: t('navigation.importCsv'), href: '/transactions/import', icon: FileUp, tone: 'bg-positive/10 text-positive' },
+          { label: t('navigation.recurringTransactions'), href: '/transactions/recurring', icon: CalendarClock },
+          { label: t('navigation.categories'), href: '/categories', icon: Tag },
+          { label: t('navigation.tags'), href: '/tags', icon: Tags },
+          { label: t('navigation.expenseAccounts'), href: '/accounts/expense', icon: ShoppingCart },
+          { label: t('navigation.revenueAccounts'), href: '/accounts/revenue', icon: Banknote },
         ]}
       />
 
-      <Group
-        title={t('navigation.accounts')}
+      <SettingsList
+        title={t('more.incoming')}
         entries={[
-          { label: t('navigation.assetAccounts'), href: '/accounts/asset', icon: Wallet, tone: 'bg-info/10 text-info' },
-          { label: t('navigation.expenseAccounts'), href: '/accounts/expense', icon: ShoppingCart, tone: 'bg-negative/10 text-negative' },
-          { label: t('navigation.revenueAccounts'), href: '/accounts/revenue', icon: Banknote, tone: 'bg-positive/10 text-positive' },
+          { label: t('navigation.importCsv'), href: '/transactions/import', icon: FileUp },
+          { label: t('sources.title'), href: '/sources', icon: Smartphone },
         ]}
       />
 
-      <Group
-        title={t('navigation.classification')}
-        entries={[
-          { label: t('navigation.categories'), href: '/categories', icon: Tag, tone: 'bg-warning/10 text-warning' },
-          { label: t('navigation.tags'), href: '/tags', icon: Tags, tone: 'bg-invest/10 text-invest' },
-        ]}
-      />
-
-      <Group
-        entries={[
-          { label: t('navigation.reports'), href: '/reports', icon: FileBarChart, tone: 'bg-[hsl(var(--series-3)/0.1)] text-[hsl(var(--series-3))]' },
-          { label: t('preferences.title'), href: '/preferences', icon: Settings, tone: 'bg-muted text-muted-foreground' },
-          ...(user?.isAdmin
-            ? [{ label: t('admin.title'), href: '/admin/settings', icon: ShieldCheck, tone: 'bg-muted text-muted-foreground' }]
-            : []),
-        ]}
-      />
+      <SettingsList entries={[{ label: t('preferences.title'), href: '/preferences', icon: Settings }]} />
 
       <button
         type="button"
         onClick={logout}
-        className="flex w-full items-center justify-center gap-2 surface px-4 py-3 text-sm font-medium text-destructive transition-colors active:bg-accent"
+        className="flex w-full items-center justify-center gap-2 list-group px-4 py-3 text-sm font-medium text-destructive transition-colors active:bg-accent"
       >
         <LogOut className="h-4 w-4" />
         {t('auth.logout')}

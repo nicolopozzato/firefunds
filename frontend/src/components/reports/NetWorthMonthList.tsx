@@ -14,6 +14,9 @@ interface NetWorthMonthListProps {
   view: NetWorthView
   /** The same month of the year before under each value, in grey. */
   compare: boolean
+  /** The month shown (0-11), when the page chooses it (a month tapped on the chart). */
+  month?: number | null
+  onMonthChange?: (index: number) => void
 }
 
 /** A value with its full precision: money with cents and currency, prices and percentages as in the table. */
@@ -33,15 +36,18 @@ function formatValue(value: number, line: Line, currency: string | null): string
  * columns don't fit), the same lines as a list, the month chosen with the
  * arrows. Starts on the last month gone by.
  */
-export default function NetWorthMonthList({ report, view, compare }: NetWorthMonthListProps) {
+export default function NetWorthMonthList({ report, view, compare, month: chosenMonth, onMonthChange }: NetWorthMonthListProps) {
   const { t, i18n } = useTranslation()
   const locale = dateLocale(i18n.language)
   const groups = useNetWorthGroups(report, view)
   const lastMonth = Math.max(0, report.months.filter((month) => month.date !== null).length - 1)
   const [chosen, setChosen] = useState<{ year: number; index: number } | null>(null)
   // Another year starts again on its last month gone by.
-  const index = chosen?.year === report.year ? chosen.index : lastMonth
-  const move = (direction: -1 | 1) => setChosen({ year: report.year, index: index + direction })
+  const index = chosenMonth ?? (chosen?.year === report.year ? chosen.index : lastMonth)
+  const move = (direction: -1 | 1) => {
+    setChosen({ year: report.year, index: index + direction })
+    onMonthChange?.(index + direction)
+  }
 
   const month = report.months[index]
   const title = format(parseISO(`${month.month}-01`), 'LLLL yyyy', { locale })
@@ -68,7 +74,7 @@ export default function NetWorthMonthList({ report, view, compare }: NetWorthMon
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between surface p-1.5">
+      <div className="flex items-center justify-between list-group p-1.5">
         <Button variant="ghost" size="icon" aria-label={t('timeframe.previousPeriod')} disabled={index <= 0} onClick={() => move(-1)}>
           <ChevronLeft className="h-5 w-5" />
         </Button>

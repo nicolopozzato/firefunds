@@ -2,7 +2,6 @@ import { useParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import AccountForm from '@/components/AccountForm'
 import FormSkeleton from '@/components/FormSkeleton'
-import PageHeader from '@/components/PageHeader'
 import { useAccount, useAccountTypeFromPath } from '@/hooks/use-accounts'
 import type { AccountType } from '@/types/account'
 
@@ -25,8 +24,8 @@ export default function AccountFormPage() {
 
   if (isEditing && isLoading) {
     return (
-      <div className="space-y-6">
-        <PageHeader title={t(copy.edit)} description={t(copy.description)} />
+      <div className="mx-auto max-w-xl space-y-5">
+        <h1 className="page-title">{t(copy.edit)}</h1>
         <FormSkeleton fieldCount={type === 'asset' ? 8 : 5} />
       </div>
     )
@@ -36,7 +35,6 @@ export default function AccountFormPage() {
     <AccountForm
       type={type}
       title={t(isEditing ? copy.edit : copy.new)}
-      description={t(copy.description)}
       account={isEditing ? account : undefined}
     />
   )

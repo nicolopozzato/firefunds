@@ -225,7 +225,7 @@ export default function AdminUsers() {
             </DrawerDescription>
           </DrawerHeader>
           <div className="px-4 pb-4 pt-2">
-            <div className="divide-y overflow-hidden surface">
+            <div className="divide-y overflow-hidden list-group">
               {menuFor &&
                 actionsFor(menuFor).map((action) => (
                   <button

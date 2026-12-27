@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
+import Logo from '@/components/Logo'
 import { cn } from '@/lib/utils'
+import UserMenu from './UserMenu'
 import type { LucideIcon } from 'lucide-react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import {
-  LayoutDashboard,
+  House,
   Wallet,
-  WalletCards,
   ArrowRightLeft,
   ArrowDownCircle,
   ArrowUpCircle,
@@ -19,7 +20,6 @@ import {
   Tag,
   Tags,
   FolderTree,
-  DollarSign,
   ShoppingCart,
   Banknote,
   TrendingUp,
@@ -31,6 +31,7 @@ import {
   Landmark,
   Hourglass,
   ChevronLeft,
+  Smartphone,
 } from 'lucide-react'
 import CollapsibleNavSection from './CollapsibleNavSection'
 import { usePendingDraftCount } from '@/hooks/use-drafts'
@@ -115,20 +116,22 @@ export default function Sidebar() {
     })
   }
 
-  const isTransactionsSectionActive = location.pathname.startsWith('/transactions')
+  const isTransactionsSectionActive =
+    location.pathname.startsWith('/transactions') && !/^\/transactions\/(recurring|import)/.test(location.pathname)
   const [isTransactionsOpen, setIsTransactionsOpen] = useState(isTransactionsSectionActive)
 
-  const isAccountsSectionActive = location.pathname.startsWith('/accounts')
-  const [isAccountsOpen, setIsAccountsOpen] = useState(isAccountsSectionActive)
+  const isOrganiseSectionActive = ['/transactions/recurring', '/categories', '/tags', '/accounts/expense', '/accounts/revenue'].some((path) =>
+    location.pathname.startsWith(path)
+  )
+  const [isOrganiseOpen, setIsOrganiseOpen] = useState(isOrganiseSectionActive)
 
-  const isClassificationSectionActive =
-    location.pathname.startsWith('/categories') || location.pathname.startsWith('/tags')
-  const [isClassificationOpen, setIsClassificationOpen] = useState(isClassificationSectionActive)
+  const isIncomingSectionActive = location.pathname.startsWith('/transactions/import') || location.pathname.startsWith('/sources')
+  const [isIncomingOpen, setIsIncomingOpen] = useState(isIncomingSectionActive)
 
   const isReportsSectionActive = location.pathname.startsWith('/reports')
   const [isReportsOpen, setIsReportsOpen] = useState(isReportsSectionActive)
 
-  const isInvestmentsSectionActive = location.pathname.startsWith('/investments')
+  const isInvestmentsSectionActive = ['/wealth', '/investments', '/accounts/asset'].some((path) => location.pathname.startsWith(path))
   const [isInvestmentsOpen, setIsInvestmentsOpen] = useState(isInvestmentsSectionActive)
 
   const { data: pendingDrafts } = usePendingDraftCount()
@@ -165,28 +168,29 @@ export default function Sidebar() {
       matchExact: true,
     },
     {
-      name: t('navigation.recurringTransactions'),
-      href: '/transactions/recurring',
-      icon: CalendarClock,
-    },
-    {
       name: t('navigation.drafts'),
       href: '/transactions/drafts',
       icon: Inbox,
       badge: pendingDrafts,
     },
-    {
-      name: t('navigation.importCsv'),
-      href: '/transactions/import',
-      icon: FileUp,
-    },
   ]
 
-  const accountLinks = [
+  // The same groups as the phone's "More": organise, analysis, incoming data.
+  const organiseLinks = [
     {
-      name: t('navigation.assetAccounts'),
-      href: '/accounts/asset',
-      icon: Wallet,
+      name: t('navigation.recurringTransactions'),
+      href: '/transactions/recurring',
+      icon: CalendarClock,
+    },
+    {
+      name: t('navigation.categories'),
+      href: '/categories',
+      icon: Tag,
+    },
+    {
+      name: t('navigation.tags'),
+      href: '/tags',
+      icon: Tags,
     },
     {
       name: t('navigation.expenseAccounts'),
@@ -200,24 +204,34 @@ export default function Sidebar() {
     },
   ]
 
-  const classificationLinks = [
+  const incomingLinks = [
     {
-      name: t('navigation.categories'),
-      href: '/categories',
-      icon: Tag,
+      name: t('navigation.importCsv'),
+      href: '/transactions/import',
+      icon: FileUp,
     },
     {
-      name: t('navigation.tags'),
-      href: '/tags',
-      icon: Tags,
+      name: t('sources.title'),
+      href: '/sources',
+      icon: Smartphone,
     },
   ]
 
   const investmentLinks = [
     {
-      name: t('navigation.investmentsOverview'),
-      href: '/investments/overview',
+      name: t('navigation.wealthOverview'),
+      href: '/wealth',
       icon: PieChart,
+    },
+    {
+      name: t('navigation.wealthAccounts'),
+      href: '/accounts/asset',
+      icon: Wallet,
+    },
+    {
+      name: t('navigation.investments'),
+      href: '/investments/overview',
+      icon: TrendingUp,
     },
     {
       name: t('navigation.investmentInstruments'),
@@ -279,17 +293,15 @@ export default function Sidebar() {
       </Tooltip>
 
       <div className={cn('flex h-16 shrink-0 items-center gap-3 border-b', collapsed ? 'justify-center' : 'px-6')}>
-        <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground">
-          <DollarSign className="h-5 w-5" />
-        </div>
-        {!collapsed && <span className="whitespace-nowrap text-base font-semibold tracking-tight text-foreground">FireFunds</span>}
+        <Logo />
+        {!collapsed && <span className="whitespace-nowrap font-display text-lg font-semibold tracking-tight text-foreground">FireFunds</span>}
       </div>
 
       <nav className="min-h-0 flex-1 space-y-1 overflow-y-auto overflow-x-hidden px-3 py-4">
         <TopLevelLink
           name={t('navigation.dashboard')}
           href="/dashboard"
-          icon={LayoutDashboard}
+          icon={House}
           isActive={location.pathname === '/dashboard'}
           collapsed={collapsed}
         />
@@ -305,8 +317,8 @@ export default function Sidebar() {
         />
 
         <CollapsibleNavSection
-          label={t('navigation.investments')}
-          icon={TrendingUp}
+          label={t('navigation.wealth')}
+          icon={Landmark}
           isOpen={isInvestmentsOpen}
           isActive={isInvestmentsSectionActive}
           onToggle={() => setIsInvestmentsOpen((open) => !open)}
@@ -315,27 +327,7 @@ export default function Sidebar() {
         />
 
         <CollapsibleNavSection
-          label={t('navigation.accounts')}
-          icon={WalletCards}
-          isOpen={isAccountsOpen}
-          isActive={isAccountsSectionActive}
-          onToggle={() => setIsAccountsOpen((open) => !open)}
-          links={accountLinks}
-          collapsed={collapsed}
-        />
-
-        <CollapsibleNavSection
-          label={t('navigation.classification')}
-          icon={FolderTree}
-          isOpen={isClassificationOpen}
-          isActive={isClassificationSectionActive}
-          onToggle={() => setIsClassificationOpen((open) => !open)}
-          links={classificationLinks}
-          collapsed={collapsed}
-        />
-
-        <CollapsibleNavSection
-          label={t('navigation.reports')}
+          label={t('more.analysis')}
           icon={FileBarChart}
           isOpen={isReportsOpen}
           isActive={isReportsSectionActive}
@@ -343,7 +335,31 @@ export default function Sidebar() {
           links={reportLinks}
           collapsed={collapsed}
         />
+
+        <CollapsibleNavSection
+          label={t('more.organise')}
+          icon={FolderTree}
+          isOpen={isOrganiseOpen}
+          isActive={isOrganiseSectionActive}
+          onToggle={() => setIsOrganiseOpen((open) => !open)}
+          links={organiseLinks}
+          collapsed={collapsed}
+        />
+
+        <CollapsibleNavSection
+          label={t('more.incoming')}
+          icon={Inbox}
+          isOpen={isIncomingOpen}
+          isActive={isIncomingSectionActive}
+          onToggle={() => setIsIncomingOpen((open) => !open)}
+          links={incomingLinks}
+          collapsed={collapsed}
+        />
       </nav>
+
+      <div className={cn('shrink-0 border-t py-3', collapsed ? 'px-2' : 'px-3')}>
+        <UserMenu collapsed={collapsed} />
+      </div>
     </div>
   )
 }

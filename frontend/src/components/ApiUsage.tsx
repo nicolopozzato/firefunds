@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import Disclosure from '@/components/Disclosure'
+import SettingsSection from '@/components/SettingsSection'
 import { toast } from 'sonner'
 import { Copy, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import SegmentedControl from '@/components/ui/segmented-control'
 import { api } from '@/lib/api'
 import { handleApiError } from '@/lib/error-handler'
@@ -67,12 +68,8 @@ export default function ApiUsage({ token }: { token?: string }) {
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-2 sm:pb-2">
-        <CardTitle>{t('apiUsage.title')}</CardTitle>
-        <CardDescription>{t('apiUsage.description')}</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5">
+    <SettingsSection title={t('apiUsage.title')} description={t('apiUsage.description')} contentClassName="px-0 py-0">
+      <Disclosure title={t('apiUsage.open')}>
         <div className="space-y-1.5">
           <p className="stat-label">{t('apiUsage.address')}</p>
           <CodeBlock text={url} label={t('apiTokens.copy')} onCopy={(text) => void copy(text)} />
@@ -115,7 +112,7 @@ export default function ApiUsage({ token }: { token?: string }) {
               <div key={field} className="contents">
                 <dt className="font-mono text-xs sm:pt-0.5">
                   {field}
-                  {REQUIRED.includes(field) && <span className="text-negative"> *</span>}
+                  {REQUIRED.includes(field) && <span> *</span>}
                 </dt>
                 <dd className="text-muted-foreground">{t(`apiUsage.field_${field}`)}</dd>
               </div>
@@ -131,7 +128,7 @@ export default function ApiUsage({ token }: { token?: string }) {
           </Button>
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">{t('apiUsage.specHint')}</p>
         </div>
-      </CardContent>
-    </Card>
+      </Disclosure>
+    </SettingsSection>
   )
 }

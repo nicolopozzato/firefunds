@@ -7,9 +7,8 @@ import { RotateCw, Trash2 } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import PageActions from '@/components/PageActions'
 import ConfirmDialog from '@/components/ConfirmDialog'
-import FormSection from '@/components/FormSection'
+import FormRow, { FormRowGroup } from '@/components/FormRow'
 import FormActions from '@/components/FormActions'
-import Field from '@/components/Field'
 import Combobox from '@/components/Combobox'
 import LoadFailed from '@/components/LoadFailed'
 import NotificationReadingBadge from '@/components/NotificationReadingBadge'
@@ -67,7 +66,7 @@ export default function SourcePage() {
   if (!source && error) return <LoadFailed error={error} onRetry={() => void refetch()} />
   if (!source) {
     return (
-      <div className="max-w-3xl space-y-6">
+      <div className="mx-auto max-w-xl space-y-5">
         <PageHeader title={t('sources.title')} />
         <Skeleton className="h-48 w-full rounded-xl" />
       </div>
@@ -110,7 +109,7 @@ export default function SourcePage() {
   }
 
   return (
-    <div className="max-w-3xl space-y-6">
+    <div className="mx-auto max-w-xl space-y-5">
       <PageHeader
         title={source.appName}
         description={source.packageName}
@@ -118,42 +117,47 @@ export default function SourcePage() {
         actions={<PageActions actions={[{ label: t('common.delete'), icon: Trash2, destructive: true, onClick: () => setConfirmDelete(true) }]} />}
       />
 
-      <FormSection title={t('sources.account')}>
-        <Field label={t('sources.accountLabel')} hint={t('sources.accountHint')}>
-          <Combobox
-            options={(assets?.items ?? []).map((item) => ({ value: item.id, label: item.name }))}
-            value={accountId}
-            onChange={setAccountId}
-            placeholder={t('transactionForm.selectAccount')}
-            clearable
-          />
-        </Field>
-      </FormSection>
+      <div className="space-y-2">
+        <FormRowGroup>
+          <FormRow label={t('sources.account')}>
+            <Combobox
+              options={(assets?.items ?? []).map((item) => ({ value: item.id, label: item.name }))}
+              value={accountId}
+              onChange={setAccountId}
+              placeholder={t('transactionForm.choose')}
+              clearable
+            />
+          </FormRow>
+        </FormRowGroup>
+        <p className="px-4 text-xs text-muted-foreground">{t('sources.accountHint')}</p>
+      </div>
 
-      <FormSection title={t('sources.rules')} optional contentClassName="space-y-3">
-        <p className="text-sm text-muted-foreground">{t('sources.rulesHint')}</p>
+      <section className="space-y-2">
+        <h2 className="group-label px-1">{t('sources.rules')}</h2>
         <SourceRulesField sourceId={source.id} rules={rules} onChange={setRules} stats={stats} />
-      </FormSection>
+        <p className="px-4 text-xs text-muted-foreground">{t('sources.rulesHint')}</p>
+      </section>
 
-      <FormSection title={t('sources.latestNotifications')}>
+      <section className="space-y-2">
+        <h2 className="group-label px-1">{t('sources.latestNotifications')}</h2>
         {notifications.length === 0 ? (
-          <p className="text-sm text-muted-foreground">{t('sources.noNotifications')}</p>
+          <p className="list-group px-4 py-6 text-center text-sm text-muted-foreground">{t('sources.noNotifications')}</p>
         ) : (
-          <ul className="divide-y">
+          <ul className="list-group divide-y divide-border/70">
             {notifications.map((notification) => (
-              <li key={notification.id} className="space-y-1.5 py-3 first:pt-0 last:pb-0">
+              <li key={notification.id} className="space-y-1.5 px-4 py-3">
                 <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
                   <span>
                     {formatShortDate(notification.postedAt.slice(0, 10))} · {formatTime24h(notification.postedAt)}
                   </span>
                   <NotificationReadingBadge notification={notification} />
                 </div>
-                <p className="whitespace-pre-wrap font-mono text-xs">{[notification.title, notification.text].filter(Boolean).join('\n')}</p>
+                <p className="whitespace-pre-wrap text-sm">{[notification.title, notification.text].filter(Boolean).join('\n')}</p>
               </li>
             ))}
           </ul>
         )}
-      </FormSection>
+      </section>
 
       <FormActions>
         <Button variant="outline" disabled={busy} onClick={() => void save(false)}>

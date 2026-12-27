@@ -1,16 +1,14 @@
+import NumberInput from '@/components/NumberInput'
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
-import { Landmark, TrendingUp } from 'lucide-react'
 import { toast } from 'sonner'
-import PageHeader from '@/components/PageHeader'
-import FormSection from '@/components/FormSection'
+import FormRow, { FormRowGroup } from '@/components/FormRow'
+import SegmentedControl from '@/components/ui/segmented-control'
+import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
-import { Checkbox } from '@/components/ui/checkbox'
-import ChoiceCards from '@/components/ChoiceCards'
-import { Label } from '@/components/ui/label'
 import Combobox from '@/components/Combobox'
 import { useCreateAccount, useUpdateAccount } from '@/hooks/use-accounts'
 import { useAuth } from '@/contexts/AuthContext'
@@ -19,7 +17,6 @@ import { useFormFill } from '@/hooks/use-form-fill'
 import { handleApiError } from '@/lib/error-handler'
 import { cn } from '@/lib/utils'
 import type { Account, AccountType, AssetAccountKind } from '@/types/account'
-import { Badge } from '@/components/ui/badge'
 import AccountHistoryCard from '@/components/AccountHistoryCard'
 import FormActions from '@/components/FormActions'
 import AccountAdjustmentsField from '@/components/AccountAdjustmentsField'
@@ -28,7 +25,6 @@ import { adjustmentRows, type AdjustmentRow } from '@/lib/account-adjustments'
 interface AccountFormProps {
   type: AccountType
   title: string
-  description: string
   account?: Account
 }
 
@@ -46,12 +42,8 @@ interface FormState {
   assetKind: AssetAccountKind | ''
 }
 
-const ASSET_KINDS: AssetAccountKind[] = ['checking', 'investment']
-
-const ASSET_KIND_ICONS: Record<AssetAccountKind, typeof Landmark> = {
-  checking: Landmark,
-  investment: TrendingUp,
-}
+const ASSET_KINDS: AssetAccountKind[] = ['checking', 'deposit', 'investment']
+const CASH_KINDS: AssetAccountKind[] = ['checking', 'deposit']
 
 function initialState(account?: Account, defaultCurrency = ''): FormState {
   return {
@@ -62,7 +54,8 @@ function initialState(account?: Account, defaultCurrency = ''): FormState {
     notes: account?.notes ?? '',
     isActive: account?.isActive ?? true,
     currencyCode: account?.currencyCode ?? defaultCurrency,
-    openingBalance: account?.openingBalance ?? '0.00',
+    // As typed, without the database's trailing zeros (0.0000 → 0).
+    openingBalance: account?.openingBalance != null ? String(Number(account.openingBalance)) : '0',
     openingBalanceDate: account?.openingBalanceDate ?? '',
     adjustments: adjustmentRows(account?.adjustments),
     assetKind: account?.assetKind ?? '',
@@ -77,7 +70,7 @@ function initialState(account?: Account, defaultCurrency = ''): FormState {
  * the account is and its balance (left on desktop), then its bank details
  * and, when editing, its history (right); one column on tablets and phones.
  */
-export default function AccountForm({ type, title, description, account }: AccountFormProps) {
+export default function AccountForm({ type, title, account }: AccountFormProps) {
   const { t, i18n } = useTranslation()
   const navigate = useNavigate()
   const { data: currencies } = useCurrencies()
@@ -125,7 +118,7 @@ export default function AccountForm({ type, title, description, account }: Accou
       ...(isAsset
         ? {
             currencyCode: form.currencyCode || null,
-            openingBalance: form.openingBalance || '0.00',
+            openingBalance: form.openingBalance || '0',
             openingBalanceDate: form.openingBalanceDate || null,
             adjustments: form.adjustments.map((row) => ({
               ...(row.id ? { id: row.id } : {}),
@@ -139,7 +132,7 @@ export default function AccountForm({ type, title, description, account }: Accou
 
     try {
       if (isEditing) {
-        await updateAccount.mutateAsync({ id: account.id, data: payload })
+        await updateAccount.mutateAsync({ id: account.id, data: { ...payload, ...(canSwapKind && (form.assetKind === 'checking' || form.assetKind === 'deposit') ? { assetKind: form.assetKind } : {}) } })
       } else {
         await createAccount.mutateAsync({
           type,
@@ -156,179 +149,138 @@ export default function AccountForm({ type, title, description, account }: Accou
 
   const selectedCurrency = currencies?.find((currency) => currency.code === form.currencyCode)
 
-  const kindChooser = isAsset && !isEditing && (
+  // A current account and a deposit can swap later; an investment account stays one.
+  const canSwapKind = isAsset && isEditing && account?.assetKind !== 'investment'
+  const kindOptions = canSwapKind ? CASH_KINDS : ASSET_KINDS
+  const kindChooser = isAsset && (!isEditing || canSwapKind) && (
     <div className="space-y-2">
-      <ChoiceCards
+      <SegmentedControl
         label={t('accountsCommon.assetKind')}
-        value={form.assetKind || null}
+        options={kindOptions.map((kind) => ({ value: kind, label: t(`accountsCommon.assetKind_${kind}`) }))}
+        value={(form.assetKind || '') as AssetAccountKind}
         onChange={(kind) => setForm({ ...form, assetKind: kind })}
-        options={ASSET_KINDS.map((kind) => ({
-          value: kind,
-          label: t(`accountsCommon.assetKind_${kind}`),
-          description: t(`accountsCommon.assetKindDescription_${kind}`),
-          icon: ASSET_KIND_ICONS[kind],
-        }))}
+        fill
       />
-      {isSubmitted && isAssetKindMissing ? (
-        <p className="text-xs text-destructive">{t('accountsCommon.assetKindRequired')}</p>
-      ) : (
-        <p className="text-xs text-muted-foreground">{t('accountsCommon.assetKindImmutableHint')}</p>
-      )}
-    </div>
-  )
-
-  const currencyField = (
-    <div className="space-y-2">
-      <Label htmlFor="currencyCode">{t('accountsCommon.currency')}</Label>
-      {isCurrencyLocked ? (
-        <>
-          <div id="currencyCode" className="flex h-10 items-center text-sm">
-            {selectedCurrency ? currencyLabel(selectedCurrency, i18n.language) : form.currencyCode}
-          </div>
-          <p className="text-xs text-muted-foreground">{t('accountsCommon.currencyLockedHint')}</p>
-        </>
-      ) : (
-        <>
-          <Combobox
-            options={currencyOptions}
-            value={form.currencyCode}
-            onChange={(value) => setForm({ ...form, currencyCode: value })}
-            placeholder={t('accountsCommon.selectCurrency')}
-          />
-          {isSubmitted && isCurrencyMissing && (
-            <p className="text-xs text-destructive">{t('accountsCommon.currencyRequired')}</p>
-          )}
-        </>
-      )}
+      <p className={cn('px-4 text-xs', isSubmitted && isAssetKindMissing ? 'text-destructive' : 'text-muted-foreground')}>
+        {isSubmitted && isAssetKindMissing
+          ? t('accountsCommon.assetKindRequired')
+          : form.assetKind
+            ? t(`accountsCommon.assetKindDescription_${form.assetKind}`)
+            : t('accountsCommon.assetKindChoose')}
+      </p>
     </div>
   )
 
   return (
-    <div className="max-w-5xl space-y-6">
-      <PageHeader title={title} description={description} />
+    <div className="mx-auto max-w-xl space-y-5">
+      <h1 className="page-title">{title}</h1>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
+      <form onSubmit={handleSubmit} className="space-y-5">
         {kindChooser}
 
-        {/* Desktop: what the account is and its balance on the left, the details on the right. */}
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
-          <div className="space-y-6">
-            <FormSection
-              title={t('accountsCommon.sectionGeneral')}
-              aside={
-                isAsset &&
-                isEditing &&
-                form.assetKind && (
-                  <Badge variant="secondary" className="font-normal">
-                    {t(`accountsCommon.assetKind_${form.assetKind}`)}
-                  </Badge>
-                )
-              }
-              contentClassName="grid gap-4 sm:grid-cols-2"
-            >
-                <div className={cn('space-y-2', !isAsset && 'sm:col-span-2')}>
-                  <Label htmlFor="name">{t('accountsCommon.name')}</Label>
-                  <Input id="name" required value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-                </div>
-
-                {isAsset && currencyField}
-
-                <div className="space-y-2 sm:col-span-2">
-                  <Label htmlFor="notes">{t('accountsCommon.notes')}</Label>
-                  <Textarea
-                    id="notes"
-                    rows={2}
-                    value={form.notes}
-                    onChange={(e) => setForm({ ...form, notes: e.target.value })}
-                  />
-                </div>
-
-                {isEditing && (
-                  <div className="space-y-1 sm:col-span-2">
-                    <div className="flex items-center gap-2.5">
-                      <Checkbox
-                        id="isActive"
-                        checked={form.isActive}
-                        onChange={(e) => setForm({ ...form, isActive: e.target.checked })}
-                      />
-                      <Label htmlFor="isActive">{t('accountsCommon.active')}</Label>
-                    </div>
-                    <p className="text-xs text-muted-foreground">{t('accountsCommon.activeHint')}</p>
-                  </div>
-                )}
-            </FormSection>
-
-            {isAsset && (
-              <FormSection title={t('accountsCommon.sectionBalance')} contentClassName="space-y-6">
-                  <div className="grid gap-4 sm:grid-cols-2">
-                    <div className="space-y-2">
-                      <Label htmlFor="openingBalance">{t('accountsCommon.openingBalance')}</Label>
-                      <Input
-                        id="openingBalance"
-                        type="number"
-                        inputMode="decimal"
-                        className="tabular-nums sm:max-w-[15rem]"
-                        step="0.01"
-                        value={form.openingBalance}
-                        onChange={(e) => setForm({ ...form, openingBalance: e.target.value })}
-                      />
-                    </div>
-                    <div className="space-y-2">
-                      <Label htmlFor="openingBalanceDate">{t('accountsCommon.openingBalanceDate')}</Label>
-                      <Input
-                        className="sm:max-w-[15rem]"
-                        id="openingBalanceDate"
-                        type="date"
-                        value={form.openingBalanceDate}
-                        onChange={(e) => setForm({ ...form, openingBalanceDate: e.target.value })}
-                      />
-                    </div>
-                    {form.assetKind === 'investment' && (
-                      <p className="text-xs text-muted-foreground sm:col-span-2">
-                        {t('accountsCommon.openingBalanceInvestmentHint')}
-                      </p>
-                    )}
-                  </div>
-
-                  <AccountAdjustmentsField
-                    rows={form.adjustments}
-                    onChange={(adjustments) => setForm({ ...form, adjustments })}
-                    currencySymbol={selectedCurrency?.symbol ?? null}
-                    onEditingChange={setIsEditingAdjustment}
-                    showOpenRowError={isSubmitted}
-                  />
-              </FormSection>
+        <div className="space-y-2">
+          <FormRowGroup>
+            <FormRow wide>
+              <Input id="name" required placeholder={t('accountsCommon.name')} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </FormRow>
+            {isAsset && isEditing && !canSwapKind && form.assetKind && (
+              <FormRow label={t('accountsCommon.assetKind')}>
+                <span className="block text-right text-[0.9375rem]">{t(`accountsCommon.assetKind_${form.assetKind}`)}</span>
+              </FormRow>
             )}
-          </div>
-
-          <div className="space-y-6">
-            {/* One column beside the main one on desktop, three across on a tablet, stacked on a phone. */}
-            <FormSection
-              title={t('accountsCommon.sectionBankDetails')}
-              optional
-              contentClassName="grid gap-4 sm:grid-cols-3 lg:grid-cols-1"
-            >
-                <div className="space-y-2">
-                  <Label htmlFor="iban">{t('accountsCommon.iban')}</Label>
-                  <Input id="iban" autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={form.iban} onChange={(e) => setForm({ ...form, iban: e.target.value })} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="bic">{t('accountsCommon.bic')}</Label>
-                  <Input id="bic" autoCapitalize="characters" autoCorrect="off" spellCheck={false} className="sm:max-w-[12rem] lg:max-w-none" value={form.bic} onChange={(e) => setForm({ ...form, bic: e.target.value })} />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="accountNumber">{t('accountsCommon.accountNumber')}</Label>
-                  <Input
-                    id="accountNumber"
-                    value={form.accountNumber}
-                    onChange={(e) => setForm({ ...form, accountNumber: e.target.value })}
+            {isAsset && (
+              <FormRow label={t('accountsCommon.currency')}>
+                {isCurrencyLocked ? (
+                  <span className="block truncate text-right text-[0.9375rem]">
+                    {selectedCurrency ? currencyLabel(selectedCurrency, i18n.language) : form.currencyCode}
+                  </span>
+                ) : (
+                  <Combobox
+                    options={currencyOptions}
+                    value={form.currencyCode}
+                    onChange={(value) => setForm({ ...form, currencyCode: value })}
+                    placeholder={t('transactionForm.choose')}
                   />
+                )}
+              </FormRow>
+            )}
+            {isEditing && (
+              <FormRow label={t('accountsCommon.active')} htmlFor="isActive">
+                <div className="flex justify-end">
+                  <Switch id="isActive" checked={form.isActive} onCheckedChange={(isActive) => setForm({ ...form, isActive })} />
                 </div>
-            </FormSection>
-
-            {isEditing && <AccountHistoryCard accountId={account.id} currencySymbol={account.currencySymbol} flush />}
-          </div>
+              </FormRow>
+            )}
+          </FormRowGroup>
+          {isSubmitted && isCurrencyMissing ? (
+            <p className="px-4 text-xs text-destructive">{t('accountsCommon.currencyRequired')}</p>
+          ) : isCurrencyLocked ? (
+            <p className="px-4 text-xs text-muted-foreground">{t('accountsCommon.currencyLockedHint')}</p>
+          ) : isEditing ? (
+            <p className="px-4 text-xs text-muted-foreground">{t('accountsCommon.activeHint')}</p>
+          ) : null}
         </div>
+
+        {isAsset && (
+          <section className="space-y-2">
+            <h2 className="group-label px-1">{t('accountsCommon.sectionBalance')}</h2>
+            <FormRowGroup>
+              <FormRow label={t('accountsCommon.openingBalance')} htmlFor="openingBalance">
+                <NumberInput
+ allowNegative
+                  id="openingBalance"
+                  className="tabular-nums"
+                  value={form.openingBalance}
+                  onValueChange={(value) => setForm({ ...form, openingBalance: value })}
+                />
+              </FormRow>
+              <FormRow label={t('accountsCommon.openingBalanceDateShort')} htmlFor="openingBalanceDate">
+                <Input
+                  id="openingBalanceDate"
+                  type="date"
+                  value={form.openingBalanceDate}
+                  onChange={(e) => setForm({ ...form, openingBalanceDate: e.target.value })}
+                />
+              </FormRow>
+            </FormRowGroup>
+            {form.assetKind === 'investment' && (
+              <p className="px-4 text-xs text-muted-foreground">{t('accountsCommon.openingBalanceInvestmentHint')}</p>
+            )}
+          </section>
+        )}
+
+        {isAsset && (
+          <AccountAdjustmentsField
+            rows={form.adjustments}
+            onChange={(adjustments) => setForm({ ...form, adjustments })}
+            currencySymbol={selectedCurrency?.symbol ?? null}
+            onEditingChange={setIsEditingAdjustment}
+            showOpenRowError={isSubmitted}
+          />
+        )}
+
+        <section className="space-y-2">
+          <h2 className="group-label px-1">{t('accountsCommon.sectionBankDetails')}</h2>
+          <FormRowGroup>
+            <FormRow label={t('accountsCommon.iban')} htmlFor="iban" wide>
+              <Input id="iban" className="font-mono text-[0.9375rem]" autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={form.iban} onChange={(e) => setForm({ ...form, iban: e.target.value })} />
+            </FormRow>
+            <FormRow label={t('accountsCommon.bic')} htmlFor="bic">
+              <Input id="bic" autoCapitalize="characters" autoCorrect="off" spellCheck={false} value={form.bic} onChange={(e) => setForm({ ...form, bic: e.target.value })} />
+            </FormRow>
+            <FormRow label={t('accountsCommon.accountNumber')} htmlFor="accountNumber">
+              <Input id="accountNumber" value={form.accountNumber} onChange={(e) => setForm({ ...form, accountNumber: e.target.value })} />
+            </FormRow>
+          </FormRowGroup>
+        </section>
+
+        <FormRowGroup>
+          <FormRow wide>
+            <Textarea id="notes" rows={3} placeholder={t('accountsCommon.notes')} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
+          </FormRow>
+        </FormRowGroup>
+
+        {isEditing && <AccountHistoryCard accountId={account.id} currencySymbol={account.currencySymbol} />}
 
         <FormActions>
           <Button type="button" variant="outline" onClick={leave}>

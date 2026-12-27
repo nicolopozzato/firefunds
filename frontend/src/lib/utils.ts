@@ -39,6 +39,11 @@ export function setDefaultCurrency(code: string): void {
   defaultSymbol = currencySymbolFor(code)
 }
 
+/** The symbol of the user's currency, what amounts given no symbol show. */
+export function defaultCurrencySymbol(): string {
+  return defaultSymbol
+}
+
 /**
  * Digit grouping and decimal separator for every number the app renders, from
  * the user's "number format" preference. Set by AuthContext as soon as the user

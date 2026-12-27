@@ -21,9 +21,9 @@ const SOURCES: { source: CashFlowLayer; title: string }[] = [
 
 const FLOW_CLASS: Record<CashFlowFlow, string> = {
   income: 'text-positive',
-  expense: 'text-negative',
-  invested: 'text-invest',
-  transfer: 'text-info',
+  expense: '',
+  invested: '',
+  transfer: 'text-muted-foreground',
 }
 
 function signed(item: CashFlowItem, currency: string | null): string {

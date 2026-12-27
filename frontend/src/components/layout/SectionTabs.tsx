@@ -49,14 +49,16 @@ export function TransactionSectionTabs() {
   )
 }
 
-/** The investments section: overview and instruments. */
-export function InvestmentSectionTabs() {
+/** Net worth: its three groups, the accounts, the investments and the instruments. */
+export function WealthSectionTabs() {
   const { t } = useTranslation()
   return (
     <SectionTabs
-      label={t('navigation.investments')}
+      label={t('navigation.wealth')}
       links={[
-        { label: t('navigation.investmentsOverview'), href: '/investments/overview' },
+        { label: t('navigation.wealthOverview'), href: '/wealth' },
+        { label: t('navigation.wealthAccounts'), href: '/accounts/asset' },
+        { label: t('navigation.investments'), href: '/investments/overview' },
         { label: t('navigation.investmentInstruments'), href: '/investments/instruments' },
       ]}
     />

@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import SettingsSection from '@/components/SettingsSection'
 import { toast } from 'sonner'
 import { ChevronDown, ChevronUp } from 'lucide-react'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Badge } from '@/components/ui/badge'
@@ -58,20 +58,15 @@ function SectionsCard() {
   ]
 
   return (
-    <Card>
-      <CardHeader className="pb-2 sm:pb-2">
-        <CardTitle>{t('preferences.dashboardSections')}</CardTitle>
-        <CardDescription>{t('preferences.dashboardSectionsDescription')}</CardDescription>
-      </CardHeader>
-      <CardContent>
-        <ul className="divide-y rounded-lg border">
+    <SettingsSection title={t('preferences.dashboardSections')} description={t('preferences.dashboardSectionsDescription')}>
+        <ul className="-mx-4 -my-3 divide-y divide-border/70">
           {ordered.map(({ section, index }) => {
             const position = movable.findIndex((entry) => entry.index === index)
             return (
-              <li key={section.key} className="flex items-center gap-3 px-3 py-1.5">
+              <li key={section.key} className="flex min-h-12 items-center gap-3 px-4 py-1.5">
                 <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 py-1">
                   <Checkbox checked={section.visible} onChange={() => toggle(index)} />
-                  <span className="truncate text-sm font-medium">{t(`preferences.sections.${section.key}`)}</span>
+                  <span className="truncate text-[0.9375rem]">{t(`preferences.sections.${section.key}`)}</span>
                 </label>
                 {position >= 0 && (
                   <div className="flex shrink-0">
@@ -101,8 +96,7 @@ function SectionsCard() {
             )
           })}
         </ul>
-      </CardContent>
-    </Card>
+      </SettingsSection>
   )
 }
 
@@ -116,11 +110,7 @@ function ChartCard({ user }: { user: User }) {
   const fail = (error: unknown) => toast.error(handleApiError(error))
 
   return (
-    <Card>
-      <CardHeader className="pb-2 sm:pb-2">
-        <CardTitle>{t('preferences.dashboardChart')}</CardTitle>
-      </CardHeader>
-      <CardContent>
+    <SettingsSection title={t('preferences.dashboardChart')}>
         <div className="divide-y">
           <SettingRow label={t('preferences.trendView')} wide>
             <SegmentedControl
@@ -153,8 +143,7 @@ function ChartCard({ user }: { user: User }) {
             />
           </SettingRow>
         </div>
-      </CardContent>
-    </Card>
+      </SettingsSection>
   )
 }
 
@@ -192,12 +181,7 @@ function AccountsCard() {
   }
 
   return (
-    <Card>
-      <CardHeader className="pb-2 sm:pb-2">
-        <CardTitle>{t('preferences.dashboardAccounts')}</CardTitle>
-        <CardDescription>{t('preferences.dashboardAccountsDescription')}</CardDescription>
-      </CardHeader>
-      <CardContent>
+    <SettingsSection title={t('preferences.dashboardAccounts')} description={t('preferences.dashboardAccountsDescription')}>
         {isLoading || visibleIds === null ? (
           <div className="space-y-2">
             <Skeleton className="h-10 w-full" />
@@ -206,15 +190,15 @@ function AccountsCard() {
         ) : activeAccounts.length === 0 ? (
           <p className="text-sm text-muted-foreground">{t('preferences.noActiveAccounts')}</p>
         ) : (
-          <ul className="divide-y rounded-lg border">
+          <ul className="-mx-4 -my-3 divide-y divide-border/70">
             {activeAccounts.map((account) => (
               <li key={account.id}>
-                <label className="flex cursor-pointer items-center gap-3 px-3 py-2.5 hover:bg-accent/50">
+                <label className="flex min-h-12 cursor-pointer items-center gap-3 px-4 py-2.5">
                   <Checkbox
                     checked={visibleIds.has(account.id)}
                     onChange={() => toggle(account.id)}
                   />
-                  <span className="min-w-0 flex-1 truncate text-sm font-medium">{account.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-[0.9375rem]">{account.name}</span>
                   {account.assetKind && (
                     <Badge variant="outline" className="max-sm:hidden">{t(`accountsCommon.assetKind_${account.assetKind}`)}</Badge>
                   )}
@@ -226,8 +210,7 @@ function AccountsCard() {
             ))}
           </ul>
         )}
-      </CardContent>
-    </Card>
+      </SettingsSection>
   )
 }
 

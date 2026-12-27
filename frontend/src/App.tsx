@@ -45,6 +45,7 @@ const Tags = lazy(() => import('./pages/Tags'))
 const ClassificationFormPage = lazy(() => import('./pages/ClassificationFormPage'))
 const ClassificationDetailPage = lazy(() => import('./pages/ClassificationDetailPage'))
 const InvestmentsOverview = lazy(() => import('./pages/InvestmentsOverview'))
+const Wealth = lazy(() => import('./pages/Wealth'))
 const IncomeExpenseReport = lazy(() => import('./pages/reports/IncomeExpenseReport'))
 const NetWorthReport = lazy(() => import('./pages/reports/NetWorthReport'))
 const CashFlowReport = lazy(() => import('./pages/reports/CashFlowReport'))
@@ -172,6 +173,7 @@ function AppRoutes() {
                 <Route path="/tags/new" element={<ClassificationFormPage />} />
                 <Route path="/tags/:id/edit" element={<ClassificationFormPage />} />
                 <Route path="/tags/:id" element={<ClassificationDetailPage />} />
+                <Route path="/wealth" element={<Wealth />} />
                 <Route path="/investments/overview" element={<InvestmentsOverview />} />
                 <Route path="/investments/instruments" element={<InvestmentInstruments />} />
                 <Route path="/investments/instruments/new" element={<InvestmentInstrumentFormPage />} />

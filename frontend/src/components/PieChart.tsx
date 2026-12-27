@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { formatMoney } from '@/lib/utils'
+import { defaultCurrencySymbol, formatMoney, formatPercent, formatWholeMoney } from '@/lib/utils'
 import { OTHER_COLOR, SERIES_COLORS } from '@/lib/chart'
 import type { DistributionEntry } from '@/types/transaction'
 
@@ -53,19 +53,20 @@ function buildSlices(entries: DistributionEntry[]): Slice[] {
   })
 }
 
-function arcPath(cx: number, cy: number, r: number, startAngle: number, endAngle: number): string {
-  const isFullCircle = endAngle - startAngle >= 2 * Math.PI - 0.0001
-  if (isFullCircle) {
-    return `M ${cx} ${cy - r} A ${r} ${r} 0 1 1 ${cx - 0.001} ${cy - r} Z`
-  }
-
-  const x1 = cx + r * Math.sin(startAngle)
-  const y1 = cy - r * Math.cos(startAngle)
-  const x2 = cx + r * Math.sin(endAngle)
-  const y2 = cy - r * Math.cos(endAngle)
-  const largeArc = endAngle - startAngle > Math.PI ? 1 : 0
-
-  return `M ${cx} ${cy} L ${x1} ${y1} A ${r} ${r} 0 ${largeArc} 1 ${x2} ${y2} Z`
+/** One slice of a ring: from `startAngle` to `endAngle` (radians, clockwise from the top), between the two radii. */
+function ringPath(cx: number, cy: number, outer: number, inner: number, startAngle: number, endAngle: number): string {
+  // A whole ring can't be one arc: draw it as two halves.
+  const sweep = Math.min(endAngle - startAngle, 2 * Math.PI - 0.0001)
+  const end = startAngle + sweep
+  const point = (r: number, angle: number) => `${cx + r * Math.sin(angle)} ${cy - r * Math.cos(angle)}`
+  const largeArc = sweep > Math.PI ? 1 : 0
+  return [
+    `M ${point(outer, startAngle)}`,
+    `A ${outer} ${outer} 0 ${largeArc} 1 ${point(outer, end)}`,
+    `L ${point(inner, end)}`,
+    `A ${inner} ${inner} 0 ${largeArc} 0 ${point(inner, startAngle)}`,
+    'Z',
+  ].join(' ')
 }
 
 interface PieChartProps {
@@ -91,11 +92,14 @@ export default function PieChart({ title, entries, currency, emptyLabel, nullLab
   }
 
   const size = 200
-  const radius = 90
+  const radius = 94
+  const inner = 66
   const center = size / 2
+  const total = slices.reduce((sum, slice) => sum + slice.value, 0)
+  const shown = hovered ?? null
 
   return (
-    <div className="surface p-4 sm:p-5">
+    <div className="list-group p-4 sm:p-5">
       <h3 className="mb-3 section-title">{title}</h3>
 
       {slices.length === 0 ? (
@@ -115,16 +119,18 @@ export default function PieChart({ title, entries, currency, emptyLabel, nullLab
                 return (
                   <path
                     key={slice.id}
-                    d={arcPath(center, center, isHovered ? radius + 3 : radius, slice.startAngle, slice.endAngle)}
+                    d={ringPath(center, center, isHovered ? radius + 4 : radius, inner, slice.startAngle, slice.endAngle)}
                     fill={slice.color}
                     stroke="hsl(var(--card))"
                     strokeWidth={2}
+                    strokeLinejoin="round"
                     tabIndex={0}
                     role="button"
                     aria-label={`${labelFor(slice)}: ${formatMoney(slice.value, currency)}`}
                     className="cursor-pointer outline-none transition-[d] duration-150 focus-visible:opacity-80"
                     onPointerEnter={() => setHoveredId(slice.id)}
                     onPointerLeave={() => setHoveredId((current) => (current === slice.id ? null : current))}
+                    onClick={() => setHoveredId((current) => (current === slice.id ? null : slice.id))}
                     onFocus={() => setHoveredId(slice.id)}
                     onBlur={() => setHoveredId((current) => (current === slice.id ? null : current))}
                   />
@@ -132,16 +138,20 @@ export default function PieChart({ title, entries, currency, emptyLabel, nullLab
               })}
             </svg>
 
-            {hovered && (
-              <div className="pointer-events-none absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 flex-col items-center chart-tooltip text-center">
-                <span className="max-w-[7rem] truncate text-xs text-muted-foreground">
-                  {labelFor(hovered)}
+            {/* The total in the middle; the slice under the finger or pointer instead while there is one. */}
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-3 text-center">
+              <span className="max-w-full truncate text-[0.625rem] leading-tight text-muted-foreground sm:text-xs">
+                {shown ? labelFor(shown) : t('charts.total')}
+              </span>
+              <span className="max-w-full truncate font-display text-xs font-semibold tabular-nums text-foreground sm:text-sm">
+                {formatWholeMoney(shown ? shown.value : total, currency ?? defaultCurrencySymbol())}
+              </span>
+              {shown && (
+                <span className="text-[0.625rem] tabular-nums text-muted-foreground sm:text-xs">
+                  {formatPercent((shown.value / total) * 100, 0)}
                 </span>
-                <span className="text-sm font-semibold text-foreground">
-                  {formatMoney(hovered.value, currency)}
-                </span>
-              </div>
-            )}
+              )}
+            </div>
           </div>
 
           <ul className="min-w-0 flex-1 space-y-1.5">
@@ -150,6 +160,7 @@ export default function PieChart({ title, entries, currency, emptyLabel, nullLab
                 <li
                   key={slice.id}
                   className="flex cursor-default items-center gap-2 rounded-md px-1 py-0.5 text-sm"
+                  onClick={() => setHoveredId((current) => (current === slice.id ? null : slice.id))}
                   style={{ backgroundColor: slice.id === hoveredId ? 'hsl(var(--accent))' : undefined }}
                   onPointerEnter={() => setHoveredId(slice.id)}
                   onPointerLeave={() => setHoveredId((current) => (current === slice.id ? null : current))}

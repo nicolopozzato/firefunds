@@ -29,6 +29,7 @@ use App\Transaction\DTO\DistributionEntryResponse;
 use App\Transaction\DTO\DistributionsResponse;
 use App\Transaction\DTO\TransactionAuditLogResponse;
 use App\Transaction\DTO\TransactionResponse;
+use App\Transaction\ListSort;
 use App\Transaction\Service\TransactionListService;
 use App\Transaction\Service\TransactionService;
 use App\Repository\TransactionAuditLogRepository;
@@ -75,6 +76,7 @@ class TransactionController extends AbstractController
         $category = $this->parseCategoryFilter($request, $user);
         $tag = $this->parseTagFilter($request, $user);
         $recurring = $this->parseRecurringFilter($request, $user);
+        $sort = ListSort::fromRequest($request);
         if (($category !== null || $tag !== null || $recurring !== null) && !$isPlainKind) {
             throw new BadRequestHttpException('A category or tag narrows a money list (cash, withdrawal, deposit, transfer) without a search.');
         }
@@ -82,7 +84,7 @@ class TransactionController extends AbstractController
         // Plain kinds without a search keep the ORM list; anything mixing the two
         // entities, or searching, goes through the merged SQL list.
         if ($isPlainKind) {
-            [$transactions, $total] = $this->transactionRepository->findByUserPaginated($user, $filter['kind'], $filter['from'], $filter['to'], $params, $filter['account'], $category, $tag, $recurring);
+            [$transactions, $total] = $this->transactionRepository->findByUserPaginated($user, $filter['kind'], $filter['from'], $filter['to'], $params, $filter['account'], $category, $tag, $recurring, $sort);
 
             $items = array_map(
                 static fn ($transaction) => TransactionResponse::fromEntity($transaction),
@@ -92,7 +94,7 @@ class TransactionController extends AbstractController
             return $this->json(PaginatedResponse::create($items, $total, $params));
         }
 
-        return $this->json($this->transactionList->page($user, $filter, $params));
+        return $this->json($this->transactionList->page($user, $filter, $params, $sort));
     }
 
     /**

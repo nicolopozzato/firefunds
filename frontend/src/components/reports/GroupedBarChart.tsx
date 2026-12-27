@@ -29,6 +29,8 @@ interface GroupedBarChartProps {
   /** What the tooltip shows for a group. */
   tooltip: (index: number) => ReactNode
   height?: number
+  /** A group tapped or clicked: opens its detail. */
+  onSelect?: (index: number) => void
 }
 
 /** A bar from the zero line to `y`, rounded only on the end away from it. */
@@ -60,7 +62,7 @@ export function BarLegend({ series }: { series: Pick<BarSeries, 'id' | 'label' |
  * this year's change against last year's), from a zero line: negative
  * values go below it.
  */
-export default function GroupedBarChart({ labels, series, currency, emptyLabel, tooltip, height = 260 }: GroupedBarChartProps) {
+export default function GroupedBarChart({ labels, series, currency, emptyLabel, tooltip, height = 260, onSelect }: GroupedBarChartProps) {
   const [hoveredIndex, setHoveredIndex] = useState<number | null>(null)
   const chartTouch = useChartTouch(() => setHoveredIndex(null))
   const [containerRef, width] = useContainerWidth<HTMLDivElement>(720)
@@ -111,12 +113,12 @@ export default function GroupedBarChart({ labels, series, currency, emptyLabel, 
   const hovered = chart && hoveredIndex !== null ? chart.groups[hoveredIndex] : null
 
   return (
-    <div ref={containerRef} className="relative" style={{ height }}>
+    <div ref={containerRef} className="relative w-full min-w-0" style={{ height }}>
       {!chart ? (
         <div className="flex h-full items-center justify-center text-sm text-muted-foreground">{emptyLabel}</div>
       ) : (
         <>
-          <svg viewBox={`0 0 ${width} ${height}`} width={width} height={height} role="img" {...chartTouch}>
+          <svg viewBox={`0 0 ${width} ${height}`} width="100%" height={height} role="img" className="block" {...chartTouch}>
             {chart.ticks.map((tick, tickIndex) => (
               <g key={tick}>
                 <line
@@ -168,6 +170,8 @@ export default function GroupedBarChart({ labels, series, currency, emptyLabel, 
                 width={chart.slot}
                 height={height}
                 fill="transparent"
+                className={onSelect ? 'cursor-pointer' : undefined}
+                onClick={onSelect ? () => onSelect(index) : undefined}
                 onPointerEnter={() => setHoveredIndex(index)}
                 onPointerLeave={onMouseLeave(() => setHoveredIndex((current) => (current === index ? null : current)))}
               />

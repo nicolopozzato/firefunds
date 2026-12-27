@@ -1,3 +1,4 @@
+import NumberInput from '@/components/NumberInput'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
@@ -154,16 +155,12 @@ function PriceForm({
         </div>
         <div className="min-w-0 space-y-1.5">
           <Label htmlFor="price-value">{t('instrumentPrices.price')}</Label>
-          <Input
+          <NumberInput
             id="price-value"
-            type="number"
-            inputMode="decimal"
-            step="0.0001"
-            min="0.0001"
             required
             autoFocus={!isNew}
             value={value}
-            onChange={(e) => setValue(e.target.value)}
+            onValueChange={(value) => setValue(value)}
           />
         </div>
       </div>

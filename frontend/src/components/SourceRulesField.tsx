@@ -59,22 +59,24 @@ export default function SourceRulesField({ sourceId, rules, onChange, stats }: S
   }
 
   return (
-    <div className="space-y-3">
-      {rules.length > 0 && (
-        <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={handleDragEnd}>
-          <SortableContext items={rules.map((rule) => rule.key)} strategy={verticalListSortingStrategy}>
-            <ul className="divide-y rounded-lg border">
+    <div>
+      <ul className="list-group divide-y divide-border/70">
+        {rules.length > 0 && (
+          <DndContext sensors={sensors} collisionDetection={closestCenter} modifiers={[restrictToVerticalAxis]} onDragEnd={handleDragEnd}>
+            <SortableContext items={rules.map((rule) => rule.key)} strategy={verticalListSortingStrategy}>
               {rules.map((rule, index) => (
                 <SortableRule key={rule.key} rule={rule} index={index} stat={stats?.[index]} onOpen={() => setEditing(index)} onRemove={() => remove(index)} />
               ))}
-            </ul>
-          </SortableContext>
-        </DndContext>
-      )}
-      <Button type="button" variant="outline" size="sm" className="w-fit" onClick={() => setEditing('new')}>
-        <Plus className="mr-2 h-4 w-4" />
-        {t('sources.addRule')}
-      </Button>
+            </SortableContext>
+          </DndContext>
+        )}
+        <li>
+          <button type="button" className="flex min-h-12 w-full items-center gap-2 px-4 text-[0.9375rem] font-medium" onClick={() => setEditing('new')}>
+            <Plus className="h-4 w-4" />
+            {t('sources.addRule')}
+          </button>
+        </li>
+      </ul>
 
       <RuleDialog
         sourceId={sourceId}
@@ -97,7 +99,7 @@ function SortableRule({ rule, index, stat, onOpen, onRemove }: { rule: RuleRow; 
     <li
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn('flex items-center gap-1 py-1.5 pl-1 pr-1', isDragging && 'relative z-10 rounded-lg bg-background shadow-lg')}
+      className={cn('flex items-center gap-1 py-1.5 pl-2 pr-1', isDragging && 'relative z-10 rounded-lg bg-card shadow-lg')}
     >
       <button
         ref={setActivatorNodeRef}
@@ -122,7 +124,7 @@ function SortableRule({ rule, index, stat, onOpen, onRemove }: { rule: RuleRow; 
           {stat === undefined ? ' ' : <RuleStatText stat={stat} />}
         </span>
       </button>
-      <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0" aria-label={t('sources.removeRule')} title={t('sources.removeRule')} onClick={onRemove}>
+      <Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-muted-foreground" aria-label={t('sources.removeRule')} title={t('sources.removeRule')} onClick={onRemove}>
         <Trash2 className="h-4 w-4" />
       </Button>
     </li>

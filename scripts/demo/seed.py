@@ -71,7 +71,7 @@ def account(kind, name, **extra):
 opening = {'openingBalanceDate': START.isoformat(), 'currencyCode': 'EUR'}
 checking = account('asset', 'Everyday Bank', assetKind='checking', openingBalance='2850.00',
                    iban='IT60X0542811101000000123456', **opening)
-savings = account('asset', 'Savings', assetKind='checking', openingBalance='6000.00', **opening)
+savings = account('asset', 'Savings', assetKind='deposit', openingBalance='6000.00', **opening)
 broker = account('asset', 'Broker', assetKind='investment', openingBalance='0', **opening)
 
 shops = {n: account('expense', n) for n in [
@@ -131,8 +131,8 @@ for m in months():
         tx(checking, broker, d, 250, 'Monthly investment', hour=8)
 
 # --- investments --------------------------------------------------------------
-def instrument(name, ticker, yahoo, isin, rate=None):
-    body = {'name': name, 'type': 'etf', 'ticker': ticker, 'yahooTicker': yahoo, 'isin': isin}
+def instrument(name, ticker, yahoo, isin, rate=None, asset_class=None):
+    body = {'name': name, 'type': 'etf', 'ticker': ticker, 'yahooTicker': yahoo, 'isin': isin, 'assetClass': asset_class}
     if rate:
         body['capitalGainsTaxRate'] = rate
     iid = call('POST', '/investment-instruments', body)['id']
@@ -159,8 +159,8 @@ def buy(iid, prices, day, cash):
     })
 
 
-vwce, vwce_prices = instrument('Vanguard FTSE All-World UCITS ETF', 'VWCE', 'VWCE.MI', 'IE00BK5BQT80')
-xeon, xeon_prices = instrument('Xtrackers II EUR Overnight Rate Swap UCITS ETF', 'XEON', 'XEON.MI', 'LU0290358497', '12.5')
+vwce, vwce_prices = instrument('Vanguard FTSE All-World UCITS ETF', 'VWCE', 'VWCE.MI', 'IE00BK5BQT80', asset_class='equity')
+xeon, xeon_prices = instrument('Xtrackers II EUR Overnight Rate Swap UCITS ETF', 'XEON', 'XEON.MI', 'LU0290358497', '12.5', 'money_market')
 for m in months():
     if d := day_in(m, 29):
         buy(vwce, vwce_prices, d, 240)

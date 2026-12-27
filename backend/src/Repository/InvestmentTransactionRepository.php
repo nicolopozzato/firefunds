@@ -12,6 +12,7 @@ use App\Entity\RecurringTransaction;
 use App\Entity\User;
 use App\Investment\Position\AverageCostPosition;
 use App\Investment\Position\TradeCashEffect;
+use App\Transaction\ListSort;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
@@ -39,12 +40,21 @@ class InvestmentTransactionRepository extends ServiceEntityRepository
         ?\DateTimeInterface $from = null,
         ?\DateTimeInterface $to = null,
         ?RecurringTransaction $recurring = null,
+        ListSort $sort = ListSort::DateDesc,
     ): array {
         $qb = $this->createQueryBuilder('it')
             ->andWhere('it.user = :user')
-            ->setParameter('user', $user)
-            ->orderBy('it.occurredAt', 'DESC')
-            ->addOrderBy('it.id', 'DESC');
+            ->setParameter('user', $user);
+        match ($sort) {
+            ListSort::DateDesc => $qb->orderBy('it.occurredAt', 'DESC')->addOrderBy('it.id', 'DESC'),
+            ListSort::DateAsc => $qb->orderBy('it.occurredAt', 'ASC')->addOrderBy('it.id', 'ASC'),
+            // The total as listed (TradeCashEffect): a BUY with its costs, a SELL net of them.
+            ListSort::AmountDesc, ListSort::AmountAsc => $qb
+                ->addSelect("(CASE WHEN it.type = 'buy' THEN it.amount + it.fees + it.taxes ELSE it.amount - it.fees - it.taxes END) AS HIDDEN sortAmount")
+                ->orderBy('sortAmount', $sort === ListSort::AmountDesc ? 'DESC' : 'ASC')
+                ->addOrderBy('it.occurredAt', 'DESC')
+                ->addOrderBy('it.id', 'DESC'),
+        };
 
         if ($recurring !== null) {
             $qb->andWhere('it.recurring = :recurring')->setParameter('recurring', $recurring);

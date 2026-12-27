@@ -8,6 +8,7 @@ import Highlight from '@/components/Highlight'
 import { useDebouncedValue, useSearchSuggestions } from '@/hooks/use-search'
 import { searchTerms } from '@/lib/search'
 import { cn } from '@/lib/utils'
+import { isTyping } from '@/lib/keyboard'
 import type { AccountSuggestion, NamedSuggestion } from '@/types/search'
 
 const accountIcons: Record<AccountSuggestion['type'], LucideIcon> = {
@@ -16,17 +17,12 @@ const accountIcons: Record<AccountSuggestion['type'], LucideIcon> = {
   revenue: Banknote,
 }
 
-function isTyping(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement
-    && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName))
-}
-
 /**
  * The search box in the header. Enter (or the first entry of its menu) opens
  * the transactions found on /search; the menu also offers the accounts,
  * instruments, categories and tags whose name matches, to open their page
  * directly.
- * `/` or Ctrl+K puts the cursor in it from anywhere.
+ * `/` puts the cursor in it from anywhere (Ctrl/⌘+K opens the command palette).
  *
  * On phones it opens from the top bar's magnifier: `autoFocus` brings up the
  * keyboard, and `onDone` closes it again once a page is opened.
@@ -60,7 +56,7 @@ export default function SearchBox({ className, autoFocus, onDone }: { className?
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
-      const shortcut = (event.key === 'k' && (event.metaKey || event.ctrlKey)) || (event.key === '/' && !isTyping(event.target))
+      const shortcut = event.key === '/' && !event.metaKey && !event.ctrlKey && !isTyping(event.target)
       if (!shortcut) return
       event.preventDefault()
       inputRef.current?.focus()

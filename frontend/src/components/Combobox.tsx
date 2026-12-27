@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
-import { Check, ChevronsUpDown, Plus } from 'lucide-react'
+import { Check, ChevronsUpDown, Plus, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { matchesWords } from '@/lib/keyboard'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -47,11 +48,12 @@ export default function Combobox({
   }
 
   const selected = useMemo(() => options.find((option) => option.value === value), [options, value])
+  const showClear = clearable && value !== ''
 
   const filtered = useMemo(() => {
     if (!search) return options
-    const query = search.toLowerCase()
-    return options.filter((option) => option.label.toLowerCase().includes(query))
+    // Every word typed, ignoring case and accents: "intesa" finds "Intesa Sanpaolo", "caffe" "Caffè".
+    return options.filter((option) => matchesWords(`${option.label} ${option.sublabel ?? ''}`, search))
   }, [options, search])
 
   const exactMatch = filtered.some((option) => option.label.toLowerCase() === search.trim().toLowerCase())
@@ -65,11 +67,12 @@ export default function Combobox({
   }
 
   const handleTriggerKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-    if (open || event.ctrlKey || event.metaKey || event.altKey) return
-    if (event.key.length !== 1) return
+    if (event.ctrlKey || event.metaKey || event.altKey || event.key.length !== 1) return
+    // Typed quickly, the next letters arrive before the search field has the cursor: kept too.
+    if (open && pendingKeyRef.current === null) return
 
     event.preventDefault()
-    pendingKeyRef.current = event.key
+    pendingKeyRef.current = (pendingKeyRef.current ?? '') + event.key
     setOpen(true)
   }
 
@@ -83,11 +86,23 @@ export default function Combobox({
       onKeyDown={handleTriggerKeyDown}
       onClick={isMobile ? () => setOpen(true) : undefined}
     >
-      <span className={cn('truncate', !selected && 'text-muted-foreground')}>
+      <span className={cn('truncate', !selected && 'text-muted-foreground', showClear && 'pr-8')}>
         {selected ? selected.label : placeholder ?? t('combobox.placeholder')}
       </span>
-      <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+      {!showClear && <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />}
     </Button>
+  )
+  // An optional field with a value: an X inside it empties it.
+  const clearButton = showClear && (
+    <button
+      type="button"
+      aria-label={t('combobox.clear')}
+      title={t('combobox.clear')}
+      className="absolute right-1 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+      onClick={() => onChange('')}
+    >
+      <X className="h-4 w-4" />
+    </button>
   )
 
   const panel = (
@@ -140,7 +155,10 @@ export default function Combobox({
   if (isMobile) {
     return (
       <>
-        {trigger}
+        <div className="relative">
+          {trigger}
+          {clearButton}
+        </div>
         <Drawer open={open} onOpenChange={setOpen}>
           <DrawerContent className="h-[85dvh]" onOpenAutoFocus={(event) => event.preventDefault()}>
             <DrawerHeader>
@@ -156,7 +174,10 @@ export default function Combobox({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+      <div className="relative">
+        <PopoverTrigger asChild>{trigger}</PopoverTrigger>
+        {clearButton}
+      </div>
       <PopoverContent className="w-[--radix-popover-trigger-width] p-0" align="start">
         {panel}
       </PopoverContent>

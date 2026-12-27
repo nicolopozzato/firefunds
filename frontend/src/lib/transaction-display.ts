@@ -1,4 +1,6 @@
 import { isDeposit, isTransfer, isWithdrawal } from '@/lib/transaction-sides'
+import { signedMoney } from '@/lib/report-format'
+import { currencySymbolFor } from '@/lib/utils'
 import type { Transaction } from '@/types/transaction'
 
 /** A row of the unified lists is a money transaction or a trade (BUY / SELL). */
@@ -47,10 +49,36 @@ export function amountCurrency(transaction: Transaction, accountId?: string): st
   return credited && transaction.destinationAmount && transaction.destinationCurrency ? transaction.destinationCurrency : transaction.currency
 }
 
-/** Negative (money out) and positive (money in) as everywhere; a transfer in the transfers' own colour. */
+/**
+ * The colour of an amount: money coming in is green, a transfer only moves
+ * money (muted), what goes out keeps the text's colour. The kind's chip
+ * (KindChip) already says what it is: a red on every expense was noise.
+ */
 export function amountColorClass(transaction: Transaction): string {
-  if (isWithdrawal(transaction) || transaction.kind === 'investmentBuy') return 'text-negative'
   if (isDeposit(transaction) || transaction.kind === 'investmentSell') return 'text-positive'
-  if (isTransfer(transaction)) return 'text-info'
+  if (isTransfer(transaction)) return 'text-muted-foreground'
   return ''
+}
+
+/**
+ * What a day of a list adds up to, as its heading shows it: money in minus
+ * money out, transfers left out (they only move it). Nothing when the day
+ * mixes currencies or holds only transfers.
+ */
+export function dayTotal(transactions: Transaction[]): string | undefined {
+  const counted = transactions.filter((transaction) => !isTransfer(transaction))
+  const currencies = new Set(counted.map((transaction) => transaction.currency))
+  if (counted.length === 0 || currencies.size !== 1) return undefined
+  const total = counted.reduce((sum, transaction) => sum + signedAmount(transaction), 0)
+  return signedMoney(total, currencySymbolFor(counted[0].currency))
+}
+
+/** What a transaction does with money: the four kinds the app tells apart by colour (KindChip). */
+export type MoneyKind = 'out' | 'in' | 'transfer' | 'invest'
+
+export function moneyKindOf(transaction: Transaction): MoneyKind {
+  if (transaction.kind === 'investmentBuy' || transaction.kind === 'investmentSell') return 'invest'
+  if (isDeposit(transaction)) return 'in'
+  if (isWithdrawal(transaction)) return 'out'
+  return 'transfer'
 }

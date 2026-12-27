@@ -1,3 +1,4 @@
+import { usePagedQuery } from '@/hooks/use-paged-query'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { createClassificationApi, type ClassificationResource } from '@/lib/classification-api'
 import type { ClassificationRequest } from '@/types/classification'
@@ -45,12 +46,13 @@ export function useClassificationMonths(resource: ClassificationResource, id: st
   })
 }
 
-export function useClassificationTransactions(resource: ClassificationResource, id: string, from: string, to: string, page: number) {
-  return useQuery({
-    queryKey: ['transactions', resource, id, from, to, page],
-    queryFn: () => transactionsApi.listByClassification(resource === 'categories' ? { categoryId: id } : { tagId: id }, from, to, page),
+export function useClassificationTransactions(resource: ClassificationResource, id: string, from: string, to: string, page: number, accumulate = false) {
+  return usePagedQuery({
+    queryKey: ['transactions', resource, id, from, to],
+    fetchPage: (number) => transactionsApi.listByClassification(resource === 'categories' ? { categoryId: id } : { tagId: id }, from, to, number),
+    page,
+    accumulate,
     enabled: !!id,
-    placeholderData: (previousData) => previousData,
   })
 }
 

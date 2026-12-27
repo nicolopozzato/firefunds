@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { Pencil, Trash2, Upload } from 'lucide-react'
 import { format, startOfYear, subDays, subMonths, subYears } from 'date-fns'
 import PageHeader from '@/components/PageHeader'
+import InstrumentHoldings from '@/components/InstrumentHoldings'
 import PageActions from '@/components/PageActions'
 import DeleteInstrumentDialog from '@/components/DeleteInstrumentDialog'
 import BalanceLineChart from '@/components/BalanceLineChart'
@@ -181,7 +182,10 @@ export default function InvestmentInstrumentDetailPage() {
                 </div>
               )}
             </div>
-            <Badge variant="outline">{t(`investmentInstruments.type_${instrument.type}`)}</Badge>
+            <div className="flex gap-1.5">
+              <Badge variant="outline">{t(`investmentInstruments.type_${instrument.type}`)}</Badge>
+              {instrument.assetClass && <Badge variant="outline">{t(`instrumentClass.${instrument.assetClass}`)}</Badge>}
+            </div>
           </div>
 
           <div className="grid gap-4 sm:grid-cols-3">
@@ -216,6 +220,8 @@ export default function InvestmentInstrumentDetailPage() {
         </CardContent>
       </Card>
 
+      <InstrumentHoldings instrumentId={instrument.id} />
+
       {/* The prices as a chart, or as a list to see where each comes from and keep them by hand. */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <SegmentedControl
@@ -240,7 +246,6 @@ export default function InvestmentInstrumentDetailPage() {
           title={t('investmentInstrumentDetail.priceTrend')}
           points={points}
           currency={currencySymbol}
-          emptyLabel={t('charts.noData')}
         />
       )}
 

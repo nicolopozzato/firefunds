@@ -1,7 +1,6 @@
 import { useParams } from 'react-router-dom'
 import InvestmentInstrumentForm from '@/components/InvestmentInstrumentForm'
 import FormSkeleton from '@/components/FormSkeleton'
-import PageHeader from '@/components/PageHeader'
 import { useTranslation } from 'react-i18next'
 import { useInvestmentInstrument } from '@/hooks/use-investments'
 
@@ -13,8 +12,8 @@ export default function InvestmentInstrumentFormPage() {
 
   if (isEditing && isLoading) {
     return (
-      <div className="space-y-6">
-        <PageHeader title={t('investmentInstruments.editTitle')} description={t('investmentInstruments.description')} />
+      <div className="mx-auto max-w-xl space-y-5">
+        <h1 className="page-title">{t('investmentInstruments.editTitle')}</h1>
         <FormSkeleton fieldCount={4} />
       </div>
     )

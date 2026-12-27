@@ -1,21 +1,20 @@
+import NumberInput from '@/components/NumberInput'
 import { useMemo, useState, type FormEvent } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { ArrowDownCircle, ArrowUpCircle, Plus, Repeat, TrendingUp, X } from 'lucide-react'
-import PageHeader from '@/components/PageHeader'
-import FormSection from '@/components/FormSection'
+import FormShortcuts from '@/components/FormShortcuts'
 import FormActions from '@/components/FormActions'
 import FormSkeleton from '@/components/FormSkeleton'
-import Field from '@/components/Field'
-import ChoiceCards, { type ChoiceCardOption } from '@/components/ChoiceCards'
+import { type ChoiceCardOption } from '@/components/ChoiceCards'
+import FormRow, { FormRowGroup } from '@/components/FormRow'
 import Combobox from '@/components/Combobox'
 import TagsInput from '@/components/TagsInput'
 import SegmentedControl from '@/components/ui/segmented-control'
 import { Button } from '@/components/ui/button'
-import { Checkbox } from '@/components/ui/checkbox'
+import { Switch } from '@/components/ui/switch'
 import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useAllAccounts } from '@/hooks/use-accounts'
@@ -216,6 +215,7 @@ export default function RecurringTransactionFormPage() {
     count: ending === 'count' && Number(count) > 0 ? Number(count) : null,
   }
 
+  const KIND_TONE: Record<RecurringKind, string> = { withdrawal: '', deposit: 'text-positive', transfer: 'text-info', purchase: '' }
   const kindOptions: ChoiceCardOption<RecurringKind>[] = [
     { value: 'withdrawal', label: t('quickAdd.withdrawal'), icon: ArrowUpCircle, tone: 'negative' },
     { value: 'deposit', label: t('quickAdd.deposit'), icon: ArrowDownCircle, tone: 'positive' },
@@ -278,39 +278,33 @@ export default function RecurringTransactionFormPage() {
     }
   }
 
+  const changeSymbol = currencySymbolFor((isPurchase ? sourceCurrency : assetCurrency) ?? user?.currency ?? '')
   const amountChangesEditor = (
-    <div className="space-y-2 sm:col-span-2">
-      {amountChanges.length > 0 && <div className="text-sm font-medium">{t('recurring.amountChanges')}</div>}
+    <div className="list-group divide-y divide-border/70">
       {amountChanges.map((change, index) => {
         const update = (patch: Partial<AmountChange>) =>
           setAmountChanges((current) => current.map((one, i) => (i === index ? { ...one, ...patch } : one)))
         return (
-          <div key={index} className="flex items-center gap-2">
-            <span className="shrink-0 text-sm text-muted-foreground">{t('recurring.changeFrom')}</span>
+          <div key={index} className="flex min-h-14 items-center gap-2 px-4 py-2">
+            <span className="shrink-0 text-[0.9375rem] text-muted-foreground">{t('recurring.changeFrom')}</span>
             <Input
               type="date"
               aria-label={t('recurring.changeDay')}
-              className="w-40"
+              className="h-9 w-auto min-w-0 flex-1 border-0 bg-muted px-3"
               min={nowAsDatetimeLocal().slice(0, 10)}
               required
               value={change.from}
               onChange={(e) => update({ from: e.target.value })}
             />
-            <div className="relative w-32">
-              <Input
-                type="number"
-                inputMode="decimal"
-                step="0.01"
-                min="0.01"
+            <div className="relative w-28">
+              <NumberInput
                 required
                 aria-label={t('recurring.changeAmount')}
-                className="pr-8 tabular-nums"
+                className="h-9 border-0 bg-muted pr-7 text-right tabular-nums"
                 value={change.amount}
-                onChange={(e) => update({ amount: e.target.value })}
+                onValueChange={(value) => update({ amount: value })}
               />
-              <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
-                {currencySymbolFor(assetCurrency ?? user?.currency ?? '')}
-              </span>
+              <span className="pointer-events-none absolute inset-y-0 right-2.5 flex items-center text-sm text-muted-foreground">{changeSymbol}</span>
             </div>
             <Button
               type="button"
@@ -327,7 +321,7 @@ export default function RecurringTransactionFormPage() {
       <button
         type="button"
         onClick={() => setAmountChanges((current) => [...current, { from: '', amount: amount }])}
-        className="flex items-center gap-1.5 text-sm font-medium text-primary hover:text-primary/80"
+        className="flex min-h-12 w-full items-center gap-2 px-4 text-left text-[0.9375rem] font-medium"
       >
         <Plus className="h-4 w-4" />
         {t('recurring.addChange')}
@@ -335,365 +329,356 @@ export default function RecurringTransactionFormPage() {
     </div>
   )
 
+  const title = t(isEditing ? 'recurring.editTitle' : 'recurring.newTitle')
+
   if (isEditing && !filled) {
     return (
-      <div className="max-w-5xl space-y-6">
-        <PageHeader title={t('recurring.editTitle')} />
+      <div className="mx-auto max-w-xl space-y-5">
+        <h1 className="page-title">{title}</h1>
         <FormSkeleton fieldCount={6} />
       </div>
     )
   }
 
+  const amountSymbol = currencySymbolFor((isPurchase ? sourceCurrency : assetCurrency) ?? user?.currency ?? '')
+
+  // As the transaction form: the kind, the amount large, then the rest as groups of rows.
   return (
-    <div className="max-w-5xl space-y-6">
-      <PageHeader title={t(isEditing ? 'recurring.editTitle' : 'recurring.newTitle')} />
+    <div className="mx-auto max-w-xl space-y-5">
+      <h1 className="page-title">{title}</h1>
 
-      <form onSubmit={handleSubmit} className="space-y-6">
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start">
-          <div className="space-y-6">
-            <ChoiceCards label={t('transactionForm.type')} options={kindOptions} value={kind} onChange={changeKind} />
+      <form onSubmit={handleSubmit} className="space-y-5">
+        <FormShortcuts onCancel={() => navigate(-1)} focusId="amount" />
+        <SegmentedControl label={t('transactionForm.type')} options={kindOptions} value={kind} onChange={changeKind} fill />
 
-            {isPurchase ? (
-              <FormSection title={t('recurring.sectionPlan')} contentClassName="grid gap-4 sm:grid-cols-2">
-                <Field label={t('transactionForm.descriptionField')} htmlFor="description" className="sm:col-span-2">
-                  <Input id="description" required value={description} onChange={(e) => setDescription(e.target.value)} />
-                </Field>
-                <Field label={t('investmentTransactionForm.account')}>
-                  <Combobox options={accountOptions(sourceAccounts, 'asset', sourceId)} value={sourceId} onChange={setSourceId} placeholder={t('investmentTransactionForm.selectAccount')} />
-                </Field>
-                <Field label={t('investmentTransactionForm.instrument')}>
-                  <Combobox
-                    options={(instrumentsResponse?.items ?? []).map((instrument) => ({
-                      value: instrument.id,
-                      label: instrument.ticker ? `${instrument.name} (${instrument.ticker})` : instrument.name,
-                    }))}
-                    value={instrumentId}
-                    onChange={setInstrumentId}
-                    placeholder={t('investmentTransactionForm.selectInstrument')}
-                  />
-                </Field>
-                <Field label={t('recurring.planMode')} className="sm:col-span-2" hint={t(`recurring.planModeHint_${planMode}`)}>
-                  <SegmentedControl
-                    label={t('recurring.planMode')}
-                    value={planMode}
-                    onChange={setPlanMode}
-                    options={(['amount', 'whole_units', 'units'] as const).map((value) => ({ value, label: t(`recurring.planMode_${value}`) }))}
-                  />
-                </Field>
-                {buysUnits ? (
-                  <Field label={t('investmentTransactionForm.quantity')} htmlFor="quantity">
-                    <Input id="quantity" type="number" inputMode="decimal" step="0.000001" min="0.000001" required className="tabular-nums" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
-                  </Field>
-                ) : (
-                  <Field label={t('recurring.planAmount')} htmlFor="amount">
-                    <div className="relative">
-                      <Input id="amount" type="number" inputMode="decimal" step="0.01" min="0.01" required className="pr-10 tabular-nums" value={amount} onChange={(e) => setAmount(e.target.value)} />
-                      <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-sm text-muted-foreground">
-                        {currencySymbolFor(sourceCurrency ?? user?.currency ?? '')}
-                      </span>
-                    </div>
-                  </Field>
-                )}
-                <Field label={t('investmentTransactionForm.fees')} htmlFor="fees" hint={t('recurring.planFeesHint')}>
-                  <Input id="fees" type="number" inputMode="decimal" step="0.01" min="0" className="tabular-nums" value={fees} onChange={(e) => setFees(e.target.value)} />
-                </Field>
-                {!buysUnits && amountChangesEditor}
-              </FormSection>
-            ) : (
-              <FormSection title={t('transactionForm.sectionTransaction')} contentClassName="grid gap-4 sm:grid-cols-2">
-                <Field label={t('transactionForm.amount')} htmlFor="amount">
-                  <div className="relative">
-                    <Input
-                      id="amount"
-                      type="number"
-                      inputMode="decimal"
-                      step="0.01"
-                      min="0.01"
-                      required
-                      className="h-12 pr-10 text-2xl font-semibold tabular-nums"
-                      placeholder="0,00"
-                      value={amount}
-                      onChange={(e) => setAmount(e.target.value)}
-                    />
-                    <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-base text-muted-foreground">
-                      {currencySymbolFor(assetCurrency ?? user?.currency ?? '')}
-                    </span>
-                  </div>
-                </Field>
-                {isCurrencyTransfer ? (
-                  <Field label={`${t('transactionForm.destinationAmount')} (${currencySymbolFor(destinationCurrency ?? '')})`} htmlFor="destinationAmount">
-                    <Input id="destinationAmount" type="number" inputMode="decimal" step="0.01" min="0.01" required className="sm:h-12 tabular-nums" value={destinationAmount} onChange={(e) => setDestinationAmount(e.target.value)} />
-                  </Field>
-                ) : (
-                  <div className="max-sm:hidden" />
-                )}
-                <Field label={t('transactionForm.descriptionField')} htmlFor="description" className="sm:col-span-2">
-                  <Input id="description" required value={description} onChange={(e) => setDescription(e.target.value)} />
-                </Field>
-                <Field label={t(kind === 'deposit' ? 'transactionForm.sourceRevenue' : 'transactionForm.sourceAsset')}>
-                  <Combobox
-                    options={accountOptions(sourceAccounts, sides.source, sourceId)}
-                    value={sourceId}
-                    onChange={setSourceId}
-                    onCreate={sides.source === 'asset' ? undefined : (name) => setSourceId(`${NEW_PREFIX}${name}`)}
-                    placeholder={t(sides.source === 'asset' ? 'transactionForm.selectAccount' : 'transactionForm.selectCounterparty')}
-                    clearable={OPTIONAL_SIDE[kind] === 'source'}
-                  />
-                </Field>
-                <Field label={t(kind === 'withdrawal' ? 'transactionForm.destinationExpense' : 'transactionForm.destinationAsset')}>
-                  <Combobox
-                    options={accountOptions(destinationAccounts, sides.destination, destinationId)}
-                    value={destinationId}
-                    onChange={setDestinationId}
-                    onCreate={sides.destination === 'asset' ? undefined : (name) => setDestinationId(`${NEW_PREFIX}${name}`)}
-                    placeholder={t(sides.destination === 'asset' ? 'transactionForm.selectAccount' : 'transactionForm.selectCounterparty')}
-                    clearable={OPTIONAL_SIDE[kind] === 'destination'}
-                  />
-                </Field>
-
-                {amountChangesEditor}
-              </FormSection>
-            )}
-
-            <FormSection title={t('recurring.sectionSchedule')} contentClassName="grid gap-4 sm:grid-cols-2">
-              <Field label={t('recurring.every')}>
-                <div className="flex gap-2">
-                  <Input
-                    type="number"
-                    inputMode="numeric"
-                    min="1"
-                    max="366"
-                    aria-label={t('recurring.interval')}
-                    className="w-20 tabular-nums"
-                    value={every}
-                    onChange={(e) => setEvery(e.target.value)}
-                  />
-                  <Select value={unit} onValueChange={(value) => setUnit(value as RecurrenceUnit)}>
-                    <SelectTrigger className="flex-1">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {(['day', 'week', 'month', 'year'] as const).map((value) => (
-                        <SelectItem key={value} value={value}>
-                          {t(`recurring.unit_${value}`, { count: Math.max(1, Number(every) || 1) })}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-              </Field>
-              <Field label={t('recurring.startDate')} htmlFor="startDate">
-                <Input id="startDate" type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} />
-              </Field>
-
-              {(unit === 'month' || unit === 'year') && (
-                <Field label={t('recurring.onWhichDay')}>
-                  <Select value={effectiveMonthDay} onValueChange={(value) => setMonthDay(value as RecurrenceMonthDay)}>
-                    <SelectTrigger>
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {dayOptions.map((option) => (
-                        <SelectItem key={option.value} value={option.value}>
-                          {option.label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </Field>
-              )}
-              <Field label={t('recurring.time')} htmlFor="time">
-                <Input id="time" type="time" required value={time} onChange={(e) => setTime(e.target.value)} />
-              </Field>
-
-              {unit !== 'day' && (
-                <Field label={t('recurring.weekend')} className="sm:col-span-2">
-                  <SegmentedControl
-                    label={t('recurring.weekend')}
-                    value={weekendShift}
-                    onChange={setWeekendShift}
-                    options={[
-                      { value: 'none', label: t('recurring.weekendOption_none') },
-                      { value: 'before', label: t('recurring.weekendOption_before') },
-                      { value: 'after', label: t('recurring.weekendOption_after') },
-                    ]}
-                  />
-                </Field>
-              )}
-
-              <div className="space-y-3 sm:col-span-2">
-                <div className="flex items-center gap-2.5">
-                  <Checkbox id="someMonths" checked={someMonths} onChange={(e) => setSomeMonths(e.target.checked)} />
-                  <Label htmlFor="someMonths" className="font-normal">
-                    {t('recurring.someMonths')}
-                  </Label>
-                </div>
-                {someMonths && (
-                  <div className="grid grid-cols-6 gap-1.5 sm:grid-cols-12" role="group" aria-label={t('recurring.someMonths')}>
-                    {monthNames.map((name, index) => {
-                      const month = index + 1
-                      const on = months.includes(month)
-                      return (
-                        <button
-                          key={month}
-                          type="button"
-                          aria-pressed={on}
-                          onClick={() => setMonths(on ? months.filter((m) => m !== month) : [...months, month])}
-                          className={cn(
-                            'h-9 rounded-md border text-xs font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                            on ? 'border-primary bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-accent'
-                          )}
-                        >
-                          {name.replace('.', '')}
-                        </button>
-                      )
-                    })}
-                  </div>
-                )}
-              </div>
-
-              <Field label={t('recurring.ends')} className="sm:col-span-2">
-                <div className="flex flex-wrap items-center gap-3">
-                  <SegmentedControl
-                    label={t('recurring.ends')}
-                    value={ending}
-                    onChange={setEnding}
-                    options={[
-                      { value: 'never', label: t('recurring.end_never') },
-                      { value: 'date', label: t('recurring.end_date') },
-                      { value: 'count', label: t('recurring.end_count') },
-                    ]}
-                  />
-                  {ending === 'date' && (
-                    <Input type="date" aria-label={t('recurring.endDate')} className="w-44" min={startDate} required value={endDate} onChange={(e) => setEndDate(e.target.value)} />
-                  )}
-                  {ending === 'count' && (
-                    <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                      <Input type="number" inputMode="numeric" min="1" aria-label={t('recurring.count')} className="w-24 tabular-nums" required value={count} onChange={(e) => setCount(e.target.value)} />
-                      {t('recurring.timesFromStart')}
-                    </div>
-                  )}
-                </div>
-              </Field>
-
-              {startDate && <p className="rounded-lg bg-muted/50 px-3 py-2 text-sm sm:col-span-2">{describeSchedule(schedule, t)}</p>}
-            </FormSection>
-
-            {!isPurchase && (
-              <FormSection title={t('transactionForm.sectionClassification')} optional contentClassName="grid gap-4 sm:grid-cols-2">
-                <Field label={t('transactionForm.category')}>
-                  <Combobox
-                    options={[
-                      ...(categoriesResponse?.items ?? []).map((category) => ({ value: category.id, label: category.name })),
-                      ...(isPending(categoryId) ? [{ value: categoryId, label: t('transactionForm.pendingNew', { name: pendingName(categoryId) }) }] : []),
-                    ]}
-                    value={categoryId}
-                    onChange={setCategoryId}
-                    onCreate={(name) => setCategoryId(`${NEW_PREFIX}${name}`)}
-                    placeholder={t('transactionForm.selectCategory')}
-                  />
-                </Field>
-                <Field label={t('transactionForm.tags')}>
-                  <TagsInput
-                    options={[
-                      ...(tagsResponse?.items ?? []),
-                      ...tagIds.filter(isPending).map((tagId) => ({ id: tagId, name: t('transactionForm.pendingNew', { name: pendingName(tagId) }) })),
-                    ]}
-                    value={tagIds}
-                    onChange={setTagIds}
-                    onCreate={(name) => setTagIds((current) => [...current, `${NEW_PREFIX}${name}`])}
-                    placeholder={t('tagsInput.add')}
-                  />
-                </Field>
-              </FormSection>
-            )}
+        {buysUnits ? null : (
+          <div className="flex flex-col items-center gap-1 py-2">
+            <label htmlFor="amount" className="stat-label">
+              {t(isPurchase ? 'recurring.planAmount' : 'transactionForm.amount')}
+            </label>
+            <div className={cn('flex items-baseline justify-center gap-1.5', KIND_TONE[kind])}>
+              <NumberInput
+                id="amount"
+                required
+                placeholder="0,00"
+                value={amount}
+                onValueChange={(value) => setAmount(value)}
+                style={{ width: `${Math.max(amount.length + 1, 4)}ch` }}
+                className="h-auto rounded-none border-0 focus-visible:ring-0 focus-visible:ring-offset-0 figure-xl min-w-0 max-w-[16rem] bg-transparent p-0 text-center text-[3rem] placeholder:text-muted-foreground/40 focus:outline-none"
+              />
+              <span className="font-display text-2xl font-semibold text-muted-foreground">{amountSymbol}</span>
+            </div>
           </div>
+        )}
 
-          <div className="space-y-6">
-            <FormSection title={t('recurring.onTheDay')}>
-              {isPurchase ? (
-                <p className="text-sm text-muted-foreground">{t('recurring.planOnTheDay')}</p>
-              ) : (
-                <div role="radiogroup" aria-label={t('recurring.onTheDay')} className="space-y-2">
-                  {(['auto', 'confirm'] as const).map((value) => (
+        <FormRowGroup>
+          <FormRow wide>
+            <Input id="description" aria-label={t('transactionForm.descriptionField')} placeholder={t('transactionForm.descriptionField')} required value={description} onChange={(e) => setDescription(e.target.value)} />
+          </FormRow>
+          {isPurchase ? (
+            <>
+              <FormRow label={t('investmentTransactionForm.account')}>
+                <Combobox options={accountOptions(sourceAccounts, 'asset', sourceId)} value={sourceId} onChange={setSourceId} placeholder={t('transactionForm.choose')} />
+              </FormRow>
+              <FormRow label={t('investmentTransactionForm.instrument')}>
+                <Combobox
+                  options={(instrumentsResponse?.items ?? []).map((instrument) => ({
+                    value: instrument.id,
+                    label: instrument.ticker ? `${instrument.name} (${instrument.ticker})` : instrument.name,
+                  }))}
+                  value={instrumentId}
+                  onChange={setInstrumentId}
+                  placeholder={t('transactionForm.choose')}
+                />
+              </FormRow>
+              <FormRow label={t('recurring.planMode')}>
+                <Select value={planMode} onValueChange={(value) => setPlanMode(value as InvestmentPlanMode)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(['amount', 'whole_units', 'units'] as const).map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {t(`recurring.planMode_${value}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormRow>
+              {buysUnits && (
+                <FormRow label={t('investmentTransactionForm.quantity')} htmlFor="quantity">
+                  <NumberInput id="quantity" required className="tabular-nums" placeholder="0" value={quantity} onValueChange={(value) => setQuantity(value)} />
+                </FormRow>
+              )}
+              <FormRow label={t('investmentTransactionForm.fees')} htmlFor="fees">
+                <NumberInput id="fees" className="tabular-nums" placeholder="0" value={fees} onValueChange={(value) => setFees(value)} />
+              </FormRow>
+            </>
+          ) : (
+            <>
+              <FormRow label={t(kind === 'deposit' ? 'transactionForm.sourceRevenue' : 'transactionForm.sourceAsset')}>
+                <Combobox
+                  options={accountOptions(sourceAccounts, sides.source, sourceId)}
+                  value={sourceId}
+                  onChange={setSourceId}
+                  onCreate={sides.source === 'asset' ? undefined : (name) => setSourceId(`${NEW_PREFIX}${name}`)}
+                  placeholder={t('transactionForm.choose')}
+                  clearable={OPTIONAL_SIDE[kind] === 'source'}
+                />
+              </FormRow>
+              <FormRow label={t(kind === 'withdrawal' ? 'transactionForm.destinationExpense' : 'transactionForm.destinationAsset')}>
+                <Combobox
+                  options={accountOptions(destinationAccounts, sides.destination, destinationId)}
+                  value={destinationId}
+                  onChange={setDestinationId}
+                  onCreate={sides.destination === 'asset' ? undefined : (name) => setDestinationId(`${NEW_PREFIX}${name}`)}
+                  placeholder={t('transactionForm.choose')}
+                  clearable={OPTIONAL_SIDE[kind] === 'destination'}
+                />
+              </FormRow>
+              {isCurrencyTransfer && (
+                <FormRow label={`${t('transactionForm.destinationAmount')} (${currencySymbolFor(destinationCurrency ?? '')})`} htmlFor="destinationAmount">
+                  <NumberInput id="destinationAmount" required className="tabular-nums" value={destinationAmount} onValueChange={(value) => setDestinationAmount(value)} />
+                </FormRow>
+              )}
+              <FormRow label={t('transactionForm.category')}>
+                <Combobox
+                  options={[
+                    ...(categoriesResponse?.items ?? []).map((category) => ({ value: category.id, label: category.name })),
+                    ...(isPending(categoryId) ? [{ value: categoryId, label: t('transactionForm.pendingNew', { name: pendingName(categoryId) }) }] : []),
+                  ]}
+                  value={categoryId}
+                  onChange={setCategoryId}
+                  clearable
+                  onCreate={(name) => setCategoryId(`${NEW_PREFIX}${name}`)}
+                  placeholder={t('transactionForm.choose')}
+                />
+              </FormRow>
+              <FormRow label={t('transactionForm.tags')} wide>
+                <TagsInput
+                  options={[
+                    ...(tagsResponse?.items ?? []),
+                    ...tagIds.filter(isPending).map((tagId) => ({ id: tagId, name: t('transactionForm.pendingNew', { name: pendingName(tagId) }) })),
+                  ]}
+                  value={tagIds}
+                  onChange={setTagIds}
+                  onCreate={(name) => setTagIds((current) => [...current, `${NEW_PREFIX}${name}`])}
+                  placeholder={t('tagsInput.add')}
+                />
+              </FormRow>
+            </>
+          )}
+        </FormRowGroup>
+        {isPurchase && <p className="-mt-3 px-4 text-xs text-muted-foreground">{t(`recurring.planModeHint_${planMode}`)}</p>}
+
+        <section className="space-y-2">
+          <h2 className="group-label px-1">{t('recurring.sectionSchedule')}</h2>
+          <FormRowGroup>
+            <FormRow label={t('recurring.every')}>
+              <div className="flex items-center justify-end gap-1">
+                <Input
+                  type="number"
+                  inputMode="numeric"
+                  min="1"
+                  max="366"
+                  aria-label={t('recurring.interval')}
+                  className="!w-14 tabular-nums"
+                  value={every}
+                  onChange={(e) => setEvery(e.target.value)}
+                />
+                <Select value={unit} onValueChange={(value) => setUnit(value as RecurrenceUnit)}>
+                  <SelectTrigger className="w-auto">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(['day', 'week', 'month', 'year'] as const).map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {t(`recurring.unit_${value}`, { count: Math.max(1, Number(every) || 1) })}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+            </FormRow>
+            <FormRow label={t('recurring.startDate')} htmlFor="startDate">
+              <Input id="startDate" type="date" required value={startDate} onChange={(e) => setStartDate(e.target.value)} />
+            </FormRow>
+            {(unit === 'month' || unit === 'year') && (
+              <FormRow label={t('recurring.onWhichDay')}>
+                <Select value={effectiveMonthDay} onValueChange={(value) => setMonthDay(value as RecurrenceMonthDay)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {dayOptions.map((option) => (
+                      <SelectItem key={option.value} value={option.value}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormRow>
+            )}
+            <FormRow label={t('recurring.time')} htmlFor="time">
+              <Input id="time" type="time" required value={time} onChange={(e) => setTime(e.target.value)} />
+            </FormRow>
+            {unit !== 'day' && (
+              <FormRow label={t('recurring.weekend')}>
+                <Select value={weekendShift} onValueChange={(value) => setWeekendShift(value as WeekendShift)}>
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(['none', 'before', 'after'] as const).map((value) => (
+                      <SelectItem key={value} value={value}>
+                        {t(`recurring.weekendOption_${value}`)}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormRow>
+            )}
+            <FormRow label={t('recurring.ends')}>
+              <Select value={ending} onValueChange={(value) => setEnding(value as typeof ending)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {(['never', 'date', 'count'] as const).map((value) => (
+                    <SelectItem key={value} value={value}>
+                      {t(`recurring.end_${value}`)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </FormRow>
+            {ending === 'date' && (
+              <FormRow label={t('recurring.endDate')}>
+                <Input type="date" aria-label={t('recurring.endDate')} min={startDate} required value={endDate} onChange={(e) => setEndDate(e.target.value)} />
+              </FormRow>
+            )}
+            {ending === 'count' && (
+              <FormRow label={t('recurring.count')}>
+                <Input type="number" inputMode="numeric" min="1" aria-label={t('recurring.count')} className="tabular-nums" required value={count} onChange={(e) => setCount(e.target.value)} />
+              </FormRow>
+            )}
+            <label htmlFor="someMonths" className="flex min-h-14 cursor-pointer items-center justify-between gap-3 px-4">
+              <span className="text-[0.9375rem] text-muted-foreground">{t('recurring.someMonths')}</span>
+              <Switch id="someMonths" checked={someMonths} onCheckedChange={setSomeMonths} />
+            </label>
+            {someMonths && (
+              <div className="grid grid-cols-6 gap-1.5 p-3" role="group" aria-label={t('recurring.someMonths')}>
+                {monthNames.map((name, index) => {
+                  const month = index + 1
+                  const on = months.includes(month)
+                  return (
                     <button
-                      key={value}
+                      key={month}
                       type="button"
-                      role="radio"
-                      aria-checked={mode === value}
-                      onClick={() => setMode(value)}
+                      aria-pressed={on}
+                      onClick={() => setMonths(on ? months.filter((m) => m !== month) : [...months, month])}
                       className={cn(
-                        'flex w-full items-start gap-3 rounded-lg border p-3 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                        mode === value ? 'border-primary bg-primary/5 ring-1 ring-primary' : 'hover:bg-accent/50'
+                        'h-9 rounded-full text-xs font-medium capitalize transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        on ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:bg-accent'
                       )}
                     >
-                      <span className={cn('mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border', mode === value ? 'border-primary' : 'border-muted-foreground/40')}>
-                        {mode === value && <span className="h-2 w-2 rounded-full bg-primary" />}
-                      </span>
-                      <span>
-                        <span className="block text-sm font-medium">{t(`recurring.mode_${value}`)}</span>
-                        <span className="block text-xs text-muted-foreground">{t(`recurring.modeDescription_${value}`)}</span>
-                      </span>
+                      {name.replace('.', '')}
                     </button>
-                  ))}
+                  )
+                })}
+              </div>
+            )}
+          </FormRowGroup>
+          {startDate && <p className="px-4 text-sm font-medium">{describeSchedule(schedule, t)}</p>}
+        </section>
+
+        {!buysUnits && (
+          <section className="space-y-2">
+            <h2 className="group-label px-1">{t('recurring.amountChanges')}</h2>
+            {amountChangesEditor}
+          </section>
+        )}
+
+        <section className="space-y-2">
+          <h2 className="group-label px-1">{t('recurring.onTheDay')}</h2>
+          {isPurchase ? (
+            <p className="list-group px-4 py-3 text-[0.9375rem] text-muted-foreground">{t('recurring.planOnTheDay')}</p>
+          ) : (
+            <div role="radiogroup" aria-label={t('recurring.onTheDay')} className="list-group divide-y divide-border/70">
+              {(['confirm', 'auto'] as const).map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="radio"
+                  aria-checked={mode === value}
+                  onClick={() => setMode(value)}
+                  className="flex w-full items-start gap-3 px-4 py-3.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                >
+                  <span className={cn('mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2', mode === value ? 'border-primary' : 'border-muted-foreground/40')}>
+                    {mode === value && <span className="h-2.5 w-2.5 rounded-full bg-primary" />}
+                  </span>
+                  <span>
+                    <span className="block text-[0.9375rem] font-semibold">{t(`recurring.mode_${value}`)}</span>
+                    <span className="mt-0.5 block text-sm text-muted-foreground">{t(`recurring.modeDescription_${value}`)}</span>
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          {(mode === 'confirm' || isPurchase) && (
+            <FormRowGroup>
+              <FormRow label={t('recurring.reminderDays')} htmlFor="reminderDays">
+                <div className="flex items-center justify-end gap-2 text-[0.9375rem] text-muted-foreground">
+                  <Input
+                    id="reminderDays"
+                    type="number"
+                    inputMode="numeric"
+                    min="0"
+                    max="30"
+                    className="!w-12 tabular-nums"
+                    value={reminderDays}
+                    onChange={(e) => setReminderDays(e.target.value)}
+                  />
+                  {t('recurring.daysAfter')}
                 </div>
-              )}
-              {(mode === 'confirm' || isPurchase) && (
-                <Field label={t('recurring.reminderDays')} htmlFor="reminderDays" hint={t('recurring.reminderDaysHint')} className="mt-4">
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Input
-                      id="reminderDays"
-                      type="number"
-                      inputMode="numeric"
-                      min="0"
-                      max="30"
-                      className="w-20 tabular-nums"
-                      value={reminderDays}
-                      onChange={(e) => setReminderDays(e.target.value)}
-                    />
-                    {t('recurring.daysAfter')}
-                  </div>
-                </Field>
-              )}
+              </FormRow>
               {mode === 'confirm' && !isPurchase && (
-                <div className="mt-4 space-y-2">
-                  <div className="flex items-center gap-2.5">
-                    <Checkbox id="estimated" checked={estimated} onChange={(e) => setEstimated(e.target.checked)} />
-                    <Label htmlFor="estimated" className="font-normal">
-                      {t('recurring.estimated')}
-                    </Label>
-                  </div>
+                <>
+                  <label htmlFor="estimated" className="flex min-h-14 cursor-pointer items-center justify-between gap-3 px-4">
+                    <span className="text-[0.9375rem] text-muted-foreground">{t('recurring.estimated')}</span>
+                    <Switch id="estimated" checked={estimated} onCheckedChange={setEstimated} />
+                  </label>
                   {estimated && (
-                    <div className="flex items-center gap-2 pl-7 text-sm text-muted-foreground">
-                      {t('recurring.estimateLatest')}
+                    <FormRow label={t('recurring.estimateLatest')}>
                       <Input
                         type="number"
                         inputMode="numeric"
                         min="1"
                         max="24"
                         aria-label={t('recurring.estimateCount')}
-                        className="w-20 tabular-nums"
+                        className="tabular-nums"
                         value={estimateCount}
                         onChange={(e) => setEstimateCount(e.target.value)}
                       />
-                    </div>
+                    </FormRow>
                   )}
-                  <p className="pl-7 text-xs text-muted-foreground">{t('recurring.estimatedHint')}</p>
-                </div>
+                </>
               )}
-            </FormSection>
+            </FormRowGroup>
+          )}
+        </section>
 
-            <FormSection title={<label htmlFor="notes">{t('classificationCommon.notes')}</label>} optional>
-              <Textarea id="notes" value={notes} onChange={(e) => setNotes(e.target.value)} />
-            </FormSection>
-          </div>
-        </div>
+        <FormRowGroup>
+          <FormRow wide>
+            <Textarea id="notes" aria-label={t('classificationCommon.notes')} placeholder={t('classificationCommon.notes')} value={notes} onChange={(e) => setNotes(e.target.value)} />
+          </FormRow>
+        </FormRowGroup>
 
-        <FormActions>
+        <FormActions keys>
           <Button type="button" variant="outline" onClick={() => navigate(-1)}>
             {t('common.cancel')}
           </Button>
-          <Button type="submit" disabled={!canSave}>
+          <Button type="submit" disabled={!canSave} data-form-key="save">
             {t('common.save')}
           </Button>
         </FormActions>

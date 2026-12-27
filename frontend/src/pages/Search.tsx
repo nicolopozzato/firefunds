@@ -1,8 +1,10 @@
+import { useListSort } from '@/hooks/use-list-sort'
+import { useIsMobile } from '@/hooks/use-media-query'
 import { useSearchParams } from 'react-router-dom'
 import { useTranslation } from 'react-i18next'
 import { format } from 'date-fns'
 import { it, enUS } from 'date-fns/locale'
-import { CalendarRange, SearchX, Search as SearchIcon } from 'lucide-react'
+import { SearchX, Search as SearchIcon } from 'lucide-react'
 import PageHeader from '@/components/PageHeader'
 import FilterBar from '@/components/FilterBar'
 import PillGroup from '@/components/ui/pill-group'
@@ -34,6 +36,7 @@ const TOTALS: { key: keyof TransactionTotals; sign: -1 | 0 | 1 }[] = [
  * are in the URL, so going back from a transaction returns here as it was.
  */
 export default function Search() {
+  const isMobile = useIsMobile()
   const { t, i18n } = useTranslation()
   const { timeframe } = useTimeframe()
   const [searchParams, setSearchParams] = useSearchParams()
@@ -45,7 +48,8 @@ export default function Search() {
   const page = Math.max(1, Number(searchParams.get('page')) || 1)
   const terms = searchTerms(q)
 
-  const { data, isLoading, error, refetch } = useSearchResults(q, kind, page, inPeriod)
+  const [sort] = useListSort()
+  const { data, isLoading, error, refetch } = useSearchResults(q, kind, page, inPeriod, isMobile, sort)
   const loadError = data ? null : error
   const { data: totals } = useSearchTotals(q, kind, inPeriod)
 
@@ -106,36 +110,23 @@ export default function Search() {
         />
       </FilterBar>
 
-      <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
-        <span className="flex items-center gap-2 text-muted-foreground">
-          <CalendarRange className="h-4 w-4" />
-          {inPeriod ? rangeLabel : t('search.allDates')}
-        </span>
-        {data ? (
-          <span className="font-medium">{t('search.found', { count: data.total })}</span>
-        ) : (
-          <Skeleton className="h-4 w-32" />
-        )}
+      {/* What was found, and how much it adds up to, as the list's own totals line. */}
+      <div className="flex flex-wrap items-baseline gap-x-4 gap-y-1 px-1 text-[0.9375rem]">
+        {data ? <span className="font-semibold">{t('search.found', { count: data.total })}</span> : <Skeleton className="h-4 w-32" />}
         {shownTotals.map(({ key, sign, amount }) => (
           <span key={key} className="flex items-baseline gap-1.5">
             <span className="text-muted-foreground">{t(`search.total_${key}`)}</span>
-            <span
-              className={cn(
-                'font-medium tabular-nums',
-                sign < 0 && 'text-negative',
-                sign > 0 && 'text-positive'
-              )}
-            >
-              {formatMoney(sign < 0 ? -amount : amount)}
-            </span>
+            <span className={cn('font-semibold tabular-nums', sign > 0 && 'text-positive')}>{formatMoney(amount)}</span>
           </span>
         ))}
+        <span className="text-sm text-muted-foreground">{inPeriod ? rangeLabel : t('search.allDates')}</span>
       </div>
 
       {loadError ? (
         <LoadFailed error={loadError} onRetry={() => void refetch()} canGoBack={false} />
       ) : (
         <TransactionList
+          sortable
           data={data}
           isLoading={isLoading}
           onPageChange={(next) => update('page', String(next))}
